@@ -5,7 +5,8 @@ import {
   FiUsers,
   FiClipboard,
   FiPlusSquare,
-  FiList
+  FiList,
+  FiCheckSquare
 } from "react-icons/fi";
 
 interface SidebarProps {
@@ -33,27 +34,44 @@ export default function Sidebar({ role }: SidebarProps) {
 
       {/* OWNER LINKS */}
       {role === "OWNER" && (
-        <>
-          <NavLink to="/approvals" className={linkClass}>
-            <FiUsers /> Pending Approvals
-          </NavLink>
+  <>
+    <NavLink to="/approvals" className={linkClass}>
+      <FiUsers /> Pending Users
+    </NavLink>
 
-          <NavLink to="/tasks" className={linkClass}>
-            <FiClipboard /> All Tasks
-          </NavLink>
+    {/* ✅ NEW TAB */}
+    <NavLink to="/approve-tasks" className={linkClass}>
+      <FiCheckSquare /> Approve Tasks
+    </NavLink>
 
-          <NavLink to="/create-task" className={linkClass}>
-            <FiPlusSquare /> Create Task
-          </NavLink>
-        </>
-      )}
+    <NavLink to="/tasks" className={linkClass}>
+      <FiClipboard /> All Tasks
+    </NavLink>
+
+    <NavLink to="/create-task" className={linkClass}>
+      <FiPlusSquare /> Create Task
+    </NavLink>
+  </>
+)}
+
 
       {/* WORKER LINKS */}
-      {role === "WORKER" && (
+      {/* {role === "WORKER" && (
         <NavLink to="/my-tasks" className={linkClass}>
           <FiList /> My Tasks
         </NavLink>
-      )}
+      )} */}
+{role === "WORKER" && (
+  <>
+    <NavLink to="/my-tasks" className={linkClass}>
+      <FiList /> My Tasks
+    </NavLink>
+
+    <NavLink to="/create-task" className={linkClass}>
+      <FiPlusSquare /> Create Task
+    </NavLink>
+  </>
+)}
 
       <button
         onClick={handleLogout}

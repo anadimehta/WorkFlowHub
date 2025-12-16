@@ -36,6 +36,10 @@ model Task {
   assigneeId  Int
   assignee    User      @relation(fields: [assigneeId], references: [id])
   createdAt   DateTime  @default(now())
+  approved    Boolean @default(false)  // 👈 NEW
+  customerName    String
+  customerMobile  String
+  articleReceived String
 }
 
 

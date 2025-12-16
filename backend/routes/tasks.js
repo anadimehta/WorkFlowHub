@@ -5,23 +5,52 @@ const router = express.Router();
 
 
 /* OWNER — CREATE TASK */
+// router.post("/create", async (req, res) => {
+//   const { title, description, assigneeId } = req.body;
+
+//   try {
+//     const task = await prisma.task.create({
+//       data: {
+//         title,
+//         description,
+//         assigneeId: Number(assigneeId)
+//       }
+//     });
+
+//     res.json({ success: true, task });
+//   } catch (e) {
+//     res.json({ error: e.message });
+//   }
+// });
+
 router.post("/create", async (req, res) => {
-  const { title, description, assigneeId } = req.body;
+  const {
+    title,
+    description,
+    assigneeId,
+    customerName,
+    customerMobile,
+    articleReceived
+  } = req.body;
 
   try {
     const task = await prisma.task.create({
       data: {
         title,
         description,
-        assigneeId: Number(assigneeId)
+        assigneeId: Number(assigneeId),
+        customerName,
+        customerMobile,
+        articleReceived
       }
     });
 
     res.json({ success: true, task });
   } catch (e) {
-    res.json({ error: e.message });
+    res.status(500).json({ error: e.message });
   }
 });
+
 
 
 /* OWNER — GET ALL TASKS */
@@ -46,6 +75,40 @@ router.get("/my/:id", async (req, res) => {
 
   res.json(tasks);
 });
+
+router.post("/:id/approve", async (req, res) => {
+  console.log("🔥 APPROVE API HIT");
+  console.log("Task ID:", req.params.id);
+
+  const taskId = Number(req.params.id);
+
+  const task = await prisma.task.update({
+    where: { id: taskId },
+    data: { approved: true }
+  });
+
+  console.log("✅ UPDATED TASK:", task);
+
+  res.json(task);
+});
+
+// GET TASK DETAILS + REMARKS
+router.get("/:id/details", async (req, res) => {
+  const taskId = Number(req.params.id);
+
+  const task = await prisma.task.findUnique({
+    where: { id: taskId },
+    include: {
+      assignee: true,
+      remarks: {
+        orderBy: { date: "desc" }
+      }
+    }
+  });
+
+  res.json(task);
+});
+
 
 
 router.post("/:taskId/status", async (req, res) => {
