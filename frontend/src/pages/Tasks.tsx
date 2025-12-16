@@ -1,7 +1,15 @@
 import { useEffect, useState } from "react";
+import { toast } from "react-toastify";
+
+interface Task {
+  id: number;
+  title: string;
+  description: string;
+  status: "PENDING" | "IN_PROGRESS" | "COMPLETED";
+}
 
 export default function Tasks() {
-  const [tasks, setTasks] = useState([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
   const [remarks, setRemarks] = useState<{ [key: number]: string }>({});
   const userId = localStorage.getItem("userId");
 
@@ -13,35 +21,38 @@ export default function Tasks() {
 
   // 🟢 STATUS UPDATE ONLY
   async function updateStatus(taskId: number, status: string) {
-    console.log("Sending STATUS:", status);
-
     await fetch(`http://localhost:4000/tasks/${taskId}/status`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         status,
-        remarks: "" // no remarks for status-only update
+        remarks: ""
       })
     });
 
+    toast.success("Status updated");
     load();
   }
 
   // 🟣 REMARK SUBMIT ONLY
   async function submitRemark(taskId: number) {
     const remarkText = remarks[taskId] || "";
-    console.log("Sending REMARK:", remarkText);
+
+    if (!remarkText.trim()) {
+      toast.warning("Remark cannot be empty");
+      return;
+    }
 
     await fetch(`http://localhost:4000/tasks/${taskId}/status`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        status: null,       // IMPORTANT FIX
-        remarks: remarkText // send correct remark
+        status: null,
+        remarks: remarkText
       })
     });
 
-    alert("Remark saved!");
+    toast.success("Remark updated");
     setRemarks((prev) => ({ ...prev, [taskId]: "" }));
     load();
   }
@@ -50,60 +61,97 @@ export default function Tasks() {
     load();
   }, []);
 
+  const statusColor = (status: string) => {
+    switch (status) {
+      case "PENDING":
+        return "bg-yellow-100 text-yellow-800";
+      case "IN_PROGRESS":
+        return "bg-blue-100 text-blue-800";
+      case "COMPLETED":
+        return "bg-green-100 text-green-800";
+      default:
+        return "";
+    }
+  };
+
   return (
-    <div className="p-6 bg-gray-100 min-h-screen">
-      <h1 className="text-4xl font-bold mb-6">My Tasks</h1>
+    <div>
+      <h1 className="text-4xl font-bold mb-8">My Tasks</h1>
 
-      {tasks.map((t: any) => (
-        <div key={t.id} className="bg-white p-5 rounded-xl shadow mb-6">
+      {tasks.length === 0 && (
+        <p className="text-gray-500">No tasks assigned yet.</p>
+      )}
 
-          <h2 className="text-2xl font-bold">{t.title}</h2>
-          <p className="text-gray-600">{t.description}</p>
-          <p className="font-semibold mt-2">Status: {t.status}</p>
-
-          <textarea
-            className="border w-full p-2 rounded mt-3"
-            placeholder="Add remark..."
-            value={remarks[t.id] || ""}
-            onChange={(e) =>
-              setRemarks({ ...remarks, [t.id]: e.target.value })
-            }
-          />
-
-          {/* SUBMIT REMARK BUTTON */}
-          <button
-            className="mt-2 px-4 py-2 bg-purple-600 text-white rounded hover:bg-purple-700"
-            onClick={() => submitRemark(t.id)}
+      <div className="space-y-6">
+        {tasks.map((t) => (
+          <div
+            key={t.id}
+            className="bg-white rounded-2xl shadow p-6 border"
           >
-            Submit Remark
-          </button>
+            {/* Header */}
+            <div className="flex justify-between items-start mb-3">
+              <div>
+                <h2 className="text-2xl font-semibold">{t.title}</h2>
+                <p className="text-gray-600 mt-1">{t.description}</p>
+              </div>
 
-          {/* STATUS BUTTONS */}
-          <div className="flex gap-3 mt-4">
-            <button
-              className="px-4 py-1 bg-yellow-500 text-white rounded"
-              onClick={() => updateStatus(t.id, "PENDING")}
-            >
-              Pending
-            </button>
+              <span
+                className={`px-3 py-1 rounded-full text-sm font-semibold ${statusColor(
+                  t.status
+                )}`}
+              >
+                {t.status.replace("_", " ")}
+              </span>
+            </div>
 
-            <button
-              className="px-4 py-1 bg-blue-600 text-white rounded"
-              onClick={() => updateStatus(t.id, "IN_PROGRESS")}
-            >
-              In Progress
-            </button>
+            {/* Remark box */}
+            <div className="mt-4">
+              <label className="block text-sm font-semibold mb-1">
+                Add Remark
+              </label>
+              <textarea
+                className="w-full border rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                placeholder="Write your remark here..."
+                rows={3}
+                value={remarks[t.id] || ""}
+                onChange={(e) =>
+                  setRemarks({ ...remarks, [t.id]: e.target.value })
+                }
+              />
+              <button
+                className="mt-2 px-5 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition"
+                onClick={() => submitRemark(t.id)}
+              >
+                Submit Remark
+              </button>
+            </div>
 
-            <button
-              className="px-4 py-1 bg-green-600 text-white rounded"
-              onClick={() => updateStatus(t.id, "COMPLETED")}
-            >
-              Complete
-            </button>
+            {/* Status buttons */}
+            <div className="flex flex-wrap gap-3 mt-6">
+              <button
+                className="px-4 py-2 rounded-lg bg-yellow-500 text-white hover:bg-yellow-600"
+                onClick={() => updateStatus(t.id, "PENDING")}
+              >
+                Mark Pending
+              </button>
+
+              <button
+                className="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700"
+                onClick={() => updateStatus(t.id, "IN_PROGRESS")}
+              >
+                In Progress
+              </button>
+
+              <button
+                className="px-4 py-2 rounded-lg bg-green-600 text-white hover:bg-green-700"
+                onClick={() => updateStatus(t.id, "COMPLETED")}
+              >
+                Completed
+              </button>
+            </div>
           </div>
-
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }

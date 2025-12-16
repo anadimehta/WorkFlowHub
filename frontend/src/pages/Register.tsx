@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 
 export default function Register() {
   const nav = useNavigate();
@@ -25,7 +26,8 @@ export default function Register() {
     const data = await res.json();
 
     if (data.error) {
-      alert(data.error);
+      // alert(data.error);
+      toast.error("Enter correct input!")
     } else {
       nav("/otp", { state: { email: form.email } }); // pass email to OTP page
     }

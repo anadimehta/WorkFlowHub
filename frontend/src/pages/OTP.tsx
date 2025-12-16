@@ -1,5 +1,6 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import { useState } from "react";
+import { toast } from "react-toastify";
 
 export default function OTP() {
   const { state }: any = useLocation();
@@ -17,8 +18,10 @@ export default function OTP() {
     const data = await res.json();
 
     if (data.error) {
-      alert(data.error);
+      // alert(data.error);
+      toast.error("Wrong OTP !")
     } else {
+      toast.success("OTP Verified Successfully!")
       navigate("/pending");
     }
   }

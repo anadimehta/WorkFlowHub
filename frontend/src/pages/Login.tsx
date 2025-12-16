@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { login } from "../utils/api";
+import { toast } from "react-toastify";
 
 export default function Login() {
   const nav = useNavigate();
@@ -12,24 +13,20 @@ export default function Login() {
   const data = await login(email, password);
 
   if (data.token) {
-    // localStorage.setItem("token", data.token);
-    // localStorage.setItem("userId", data.userId);  // FIX
-    // localStorage.setItem("role", data.role);
-    // localStorage.setItem("name", data.name);
-    // localStorage.setItem("name", data.user.name); 
     localStorage.setItem("token", data.token);
-localStorage.setItem("role", data.role);
-localStorage.setItem("userId", data.user.id);
-localStorage.setItem("name", data.user.name);   // ⭐ ADD THIS
-
+    localStorage.setItem("role", data.role);
+    localStorage.setItem("userId", data.user.id);
+    localStorage.setItem("name", data.user.name); 
+    toast.success("Logged-In Successfully !")
 
     if (data.role === "OWNER") {
-      nav("/owner-approval");
+      nav("/owner-dashboard");
     } else {
-      nav("/dashboard");
+      nav("/my-tasks");
     }
   } else {
-    alert(data.error);
+    // alert(data.error);
+    toast.error("Invalid Credentials")
   }
 }
 
