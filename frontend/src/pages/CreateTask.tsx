@@ -1,75 +1,3 @@
-// import { useState } from "react";
-// import toast from "react-hot-toast";
-// import Layout from "../components/Layout";
-// import { createTask } from "../utils/api";
-// import { useNavigate } from "react-router-dom";
-
-// export default function CreateTask() {
-//   const nav = useNavigate();
-
-//   const [title, setTitle] = useState("");
-//   const [description, setDescription] = useState("");
-//   const [loading, setLoading] = useState(false);
-
-//   async function handleSubmit(e: any) {
-//     e.preventDefault();
-//     setLoading(true);
-
-//     if (!title.trim() || !description.trim()) {
-//       alert("All fields are required!");
-//       setLoading(false);
-//       return;
-//     }
-
-//     await createTask(title, description);
-//     setLoading(false);
-//     toast.success("Task created successfully!");
-//     nav("/tasks"); // redirect after creation
-//   }
-
-//   return (
-//     <Layout>
-//       <h1 className="text-3xl font-bold mb-6">Create New Task</h1>
-
-//       <div className="bg-white shadow p-6 rounded-xl max-w-xl">
-//         <form onSubmit={handleSubmit} className="space-y-5">
-
-//           {/* Title */}
-//           <div>
-//             <label className="block text-gray-700 font-medium mb-1">Title</label>
-//             <input
-//               type="text"
-//               className="w-full border p-3 rounded-lg focus:ring focus:ring-blue-300"
-//               placeholder="Enter task title"
-//               value={title}
-//               onChange={(e) => setTitle(e.target.value)}
-//             />
-//           </div>
-
-//           {/* Description */}
-//           <div>
-//             <label className="block text-gray-700 font-medium mb-1">Description</label>
-//             <textarea
-//               className="w-full border p-3 rounded-lg h-32 focus:ring focus:ring-blue-300"
-//               placeholder="Enter task description"
-//               value={description}
-//               onChange={(e) => setDescription(e.target.value)}
-//             ></textarea>
-//           </div>
-
-//           {/* Submit Button */}
-//           <button
-//             type="submit"
-//             disabled={loading}
-//             className="w-full bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 transition disabled:opacity-50"
-//           >
-//             {loading ? "Creating..." : "Create Task"}
-//           </button>
-//         </form>
-//       </div>
-//     </Layout>
-//   );
-// }
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 
@@ -79,18 +7,41 @@ interface Worker {
   email: string;
 }
 
+interface TaskState {
+  title: string;
+  description: string;
+  assigneeId: string;
+  customerName: string;
+  customerMobile: string;
+  articleReceived: string; // ✅ STRING (free text)
+}
+
 export default function CreateTask() {
   const [workers, setWorkers] = useState<Worker[]>([]);
-  const [task, setTask] = useState({
+  const [createdTaskId, setCreatedTaskId] = useState<number | null>(null);
+
+  const [task, setTask] = useState<TaskState>({
     title: "",
     description: "",
-    assigneeId: ""
+    assigneeId: "",
+    customerName: "",
+    customerMobile: "",
+    articleReceived: ""
   });
 
   function handleChange(
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+    e: React.ChangeEvent<
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    >
   ) {
-    setTask({ ...task, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+
+    // ✅ Mobile: only digits allowed
+    if (name === "customerMobile") {
+      if (!/^\d*$/.test(value)) return;
+    }
+
+    setTask({ ...task, [name]: value });
   }
 
   async function loadWorkers() {
@@ -98,14 +49,28 @@ export default function CreateTask() {
       const res = await fetch("http://localhost:4000/auth/all-workers");
       const data = await res.json();
       setWorkers(data);
-    } catch (err) {
+    } catch {
       toast.error("Failed to load workers");
     }
   }
 
   async function create() {
-    if (!task.title || !task.description || !task.assigneeId) {
-      toast.warning("Please fill all fields");
+    // 🔴 Required fields check
+    if (
+      !task.title ||
+      !task.description ||
+      !task.assigneeId ||
+      !task.customerName ||
+      !task.customerMobile ||
+      !task.articleReceived
+    ) {
+      toast.warning("Please fill all required fields");
+      return;
+    }
+
+    // 🔴 Mobile validation (exactly 10 digits)
+    if (!/^\d{10}$/.test(task.customerMobile)) {
+      toast.error("Customer mobile number must be exactly 10 digits");
       return;
     }
 
@@ -121,7 +86,19 @@ export default function CreateTask() {
       toast.error(data.error);
     } else {
       toast.success("Task created successfully 🎉");
-      setTask({ title: "", description: "", assigneeId: "" });
+
+      // ✅ Show backend-generated Task ID
+      setCreatedTaskId(data.task.id);
+
+      // reset form
+      setTask({
+        title: "",
+        description: "",
+        assigneeId: "",
+        customerName: "",
+        customerMobile: "",
+        articleReceived: ""
+      });
     }
   }
 
@@ -134,48 +111,101 @@ export default function CreateTask() {
       <div className="bg-white rounded-2xl shadow p-8">
         <h1 className="text-3xl font-bold mb-2">Create New Task</h1>
         <p className="text-gray-500 mb-6">
-          Assign a task to a worker with clear details
+          Create a task with customer details
         </p>
+
+        {/* ✅ Task ID (Read-only display) */}
+        {createdTaskId && (
+          <div className="mb-6 bg-green-50 border border-green-200 rounded-lg p-3">
+            <p className="text-sm text-green-800">
+              Task created successfully
+              <br />
+              <span className="font-semibold">
+                Task ID: #{createdTaskId}
+              </span>
+            </p>
+          </div>
+        )}
 
         {/* Task Title */}
         <div className="mb-5">
           <label className="block text-sm font-semibold mb-1">
-            Task Title
+            Task Title *
           </label>
           <input
             name="title"
             value={task.title}
             onChange={handleChange}
-            placeholder="Enter task title"
-            className="w-full border rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full border rounded-lg px-4 py-2"
           />
         </div>
 
         {/* Description */}
         <div className="mb-5">
           <label className="block text-sm font-semibold mb-1">
-            Description
+            Description *
           </label>
           <textarea
             name="description"
             value={task.description}
             onChange={handleChange}
-            placeholder="Describe the task clearly"
             rows={4}
-            className="w-full border rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full border rounded-lg px-4 py-2"
+          />
+        </div>
+
+        {/* Customer Name */}
+        <div className="mb-5">
+          <label className="block text-sm font-semibold mb-1">
+            Customer Name *
+          </label>
+          <input
+            name="customerName"
+            value={task.customerName}
+            onChange={handleChange}
+            className="w-full border rounded-lg px-4 py-2"
+          />
+        </div>
+
+        {/* Customer Mobile */}
+        <div className="mb-5">
+          <label className="block text-sm font-semibold mb-1">
+            Customer Mobile *
+          </label>
+          <input
+            name="customerMobile"
+            value={task.customerMobile}
+            onChange={handleChange}
+            maxLength={10}
+            placeholder="10 digit mobile number"
+            className="w-full border rounded-lg px-4 py-2"
+          />
+        </div>
+
+        {/* Article Received (FREE TEXT STRING) */}
+        <div className="mb-5">
+          <label className="block text-sm font-semibold mb-1">
+            Article Received *
+          </label>
+          <input
+            name="articleReceived"
+            value={task.articleReceived}
+            onChange={handleChange}
+            placeholder="Eg: Laptop, Documents, Mobile, Parcel"
+            className="w-full border rounded-lg px-4 py-2"
           />
         </div>
 
         {/* Assign Worker */}
         <div className="mb-8">
           <label className="block text-sm font-semibold mb-1">
-            Assign To
+            Assign To *
           </label>
           <select
             name="assigneeId"
             value={task.assigneeId}
             onChange={handleChange}
-            className="w-full border rounded-lg px-4 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full border rounded-lg px-4 py-2 bg-white"
           >
             <option value="">Select a worker</option>
             {workers.map((w) => (
@@ -186,7 +216,6 @@ export default function CreateTask() {
           </select>
         </div>
 
-        {/* Action */}
         <button
           onClick={create}
           className="w-full bg-indigo-600 text-white py-3 rounded-xl font-semibold hover:bg-indigo-700 transition"

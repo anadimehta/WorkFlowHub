@@ -16,6 +16,7 @@ import CreateTask from "./pages/CreateTask"; // Owner create task page
 
 import ProtectedRoute from "./components/ProtectedRoute";
 import TasksOwner from "./pages/TasksOwner";
+import ApproveTasks from "./pages/ApproveTasks";
 
 export default function App() {
   return (
@@ -95,11 +96,19 @@ export default function App() {
         <Route
           path="/create-task"
           element={
-            <ProtectedRoute role="OWNER">
+            <ProtectedRoute>
               <CreateTask />
             </ProtectedRoute>
           }
         />
+<Route
+  path="/approve-tasks"
+  element={
+    <ProtectedRoute role="OWNER">
+      <ApproveTasks />
+    </ProtectedRoute>
+  }
+/>
 
       </Routes>
     </BrowserRouter>
