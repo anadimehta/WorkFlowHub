@@ -71,30 +71,44 @@
 //   );
 // }
 import { useEffect, useState } from "react";
+import { toast } from "react-toastify";
+
+interface Worker {
+  id: string;
+  name: string;
+  email: string;
+}
 
 export default function CreateTask() {
-  const [workers, setWorkers] = useState([]);
+  const [workers, setWorkers] = useState<Worker[]>([]);
   const [task, setTask] = useState({
     title: "",
     description: "",
     assigneeId: ""
   });
 
-  function handleChange(e: any) {
+  function handleChange(
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+  ) {
     setTask({ ...task, [e.target.name]: e.target.value });
   }
 
   async function loadWorkers() {
-    const res = await fetch("http://localhost:4000/auth/pending-users");  
-    // CRUCIAL: Change this to REAL endpoint listing all APPROVED WORKERS
-
-    const all = await fetch("http://localhost:4000/auth/all-workers");
-    const data = await all.json();
-
-    setWorkers(data);
+    try {
+      const res = await fetch("http://localhost:4000/auth/all-workers");
+      const data = await res.json();
+      setWorkers(data);
+    } catch (err) {
+      toast.error("Failed to load workers");
+    }
   }
 
   async function create() {
+    if (!task.title || !task.description || !task.assigneeId) {
+      toast.warning("Please fill all fields");
+      return;
+    }
+
     const res = await fetch("http://localhost:4000/tasks/create", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -103,8 +117,12 @@ export default function CreateTask() {
 
     const data = await res.json();
 
-    if (data.error) alert(data.error);
-    else alert("Task Created Successfully!");
+    if (data.error) {
+      toast.error(data.error);
+    } else {
+      toast.success("Task created successfully 🎉");
+      setTask({ title: "", description: "", assigneeId: "" });
+    }
   }
 
   useEffect(() => {
@@ -112,38 +130,67 @@ export default function CreateTask() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-gray-100 p-6">
-      <div className="max-w-xl mx-auto bg-white p-6 shadow rounded-xl">
-        <h1 className="text-2xl font-bold mb-4">Create Task</h1>
+    <div className="max-w-3xl mx-auto">
+      <div className="bg-white rounded-2xl shadow p-8">
+        <h1 className="text-3xl font-bold mb-2">Create New Task</h1>
+        <p className="text-gray-500 mb-6">
+          Assign a task to a worker with clear details
+        </p>
 
-        <input
-          name="title"
-          placeholder="Task Title"
-          className="input mb-3"
-          onChange={handleChange}
-        />
+        {/* Task Title */}
+        <div className="mb-5">
+          <label className="block text-sm font-semibold mb-1">
+            Task Title
+          </label>
+          <input
+            name="title"
+            value={task.title}
+            onChange={handleChange}
+            placeholder="Enter task title"
+            className="w-full border rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
 
-        <textarea
-          name="description"
-          placeholder="Task Description"
-          className="input mb-3"
-          onChange={handleChange}
-        />
+        {/* Description */}
+        <div className="mb-5">
+          <label className="block text-sm font-semibold mb-1">
+            Description
+          </label>
+          <textarea
+            name="description"
+            value={task.description}
+            onChange={handleChange}
+            placeholder="Describe the task clearly"
+            rows={4}
+            className="w-full border rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
 
-        <select
-          name="assigneeId"
-          className="input mb-3"
-          onChange={handleChange}
+        {/* Assign Worker */}
+        <div className="mb-8">
+          <label className="block text-sm font-semibold mb-1">
+            Assign To
+          </label>
+          <select
+            name="assigneeId"
+            value={task.assigneeId}
+            onChange={handleChange}
+            className="w-full border rounded-lg px-4 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            <option value="">Select a worker</option>
+            {workers.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name} ({w.email})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Action */}
+        <button
+          onClick={create}
+          className="w-full bg-indigo-600 text-white py-3 rounded-xl font-semibold hover:bg-indigo-700 transition"
         >
-          <option>Select Worker</option>
-          {workers.map((w: any) => (
-            <option key={w.id} value={w.id}>
-              {w.name} ({w.email})
-            </option>
-          ))}
-        </select>
-
-        <button className="btn-primary w-full" onClick={create}>
           Create Task
         </button>
       </div>
