@@ -56,7 +56,12 @@ router.post("/create", async (req, res) => {
 /* OWNER — GET ALL TASKS */
 router.get("/all", async (req, res) => {
   const tasks = await prisma.task.findMany({
-    include: { assignee: true },
+    include: {
+      assignee: true,
+      remarks: {
+        orderBy: { date: "desc" }
+      }
+    },
     orderBy: { id: "desc" }
   });
 
@@ -70,11 +75,17 @@ router.get("/my/:id", async (req, res) => {
 
   const tasks = await prisma.task.findMany({
     where: { assigneeId: userId },
+    include: {
+      remarks: {
+        orderBy: { date: "desc" }
+      }
+    },
     orderBy: { id: "desc" }
   });
 
   res.json(tasks);
 });
+
 
 router.post("/:id/approve", async (req, res) => {
   console.log("🔥 APPROVE API HIT");
