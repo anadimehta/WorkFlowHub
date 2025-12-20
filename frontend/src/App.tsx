@@ -6,8 +6,6 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import OTP from "./pages/OTP";
 import Pending from "./pages/Pending";
-
-import Dashboard from "./pages/Dashboard"; // Worker Dashboard
 import OwnerDashboard from "./pages/OwnerDashboard"; // Owner Dashboard
 
 import Approvals from "./pages/Approvals";
@@ -34,16 +32,7 @@ export default function App() {
         <Route path="/otp" element={<OTP />} />
         <Route path="/pending" element={<Pending />} />
 
-        {/* Worker Dashboard */}
-        <Route
-          path="/dashboard"
-          element={
-            <ProtectedRoute role="WORKER">
-              <Dashboard />
-            </ProtectedRoute>
-          }
-        />
-
+        
         {/* Worker Tasks */}
         <Route
           path="/my-tasks"

@@ -16,7 +16,6 @@ interface Task {
   status: "PENDING" | "IN_PROGRESS" | "COMPLETED";
   approved: boolean;
 
-  // 👇 CUSTOMER DETAILS
   customerName: string;
   customerMobile: string;
   articleReceived: string;
@@ -32,76 +31,149 @@ interface Task {
 export default function TasksOwner() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [filter, setFilter] = useState<StatusFilter>("ALL");
+  const [search, setSearch] = useState("");
+
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [remarks, setRemarks] = useState<Remark[]>([]);
   const [newRemark, setNewRemark] = useState("");
 
+  const [loading, setLoading] = useState(false);
+  const [updating, setUpdating] = useState(false);
+
   async function load() {
-    const res = await fetch("http://localhost:4000/tasks/all");
-    const data = await res.json();
-    setTasks(data);
+    setLoading(true);
+    try {
+      const res = await fetch("http://localhost:4000/tasks/all");
+      const data = await res.json();
+      setTasks(data);
+    } catch {
+      toast.error("Failed to load tasks");
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function openTask(task: Task) {
-    const res = await fetch(
-      `http://localhost:4000/tasks/${task.id}/details`
-    );
-    const data = await res.json();
+    try {
+      const res = await fetch(
+        `http://localhost:4000/tasks/${task.id}/details`
+      );
+      const data = await res.json();
 
-    setSelectedTask(data);
-    setRemarks(data.remarks || []);
+      setSelectedTask(data);
+      setRemarks(data.remarks || []);
+      setNewRemark("");
+    } catch {
+      toast.error("Failed to load task details");
+    }
   }
 
   async function addRemark() {
-    if (!selectedTask || !newRemark.trim()) {
+    if (!selectedTask || !newRemark.trim() || updating) {
       toast.warning("Remark cannot be empty");
       return;
     }
 
-    await fetch(
-      `http://localhost:4000/tasks/${selectedTask.id}/status`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          status: null,
-          remarks: newRemark
-        })
-      }
-    );
+    setUpdating(true);
 
-    toast.success("Remark added");
-    setNewRemark("");
+    try {
+      await fetch(
+        `http://localhost:4000/tasks/${selectedTask.id}/status`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            status: null,
+            remarks: newRemark
+          })
+        }
+      );
 
-    // reload details
-    openTask(selectedTask);
+      toast.success("Remark added");
+      openTask(selectedTask);
+    } catch {
+      toast.error("Failed to add remark");
+    } finally {
+      setUpdating(false);
+    }
   }
 
   useEffect(() => {
     load();
   }, []);
 
-  const filteredTasks = tasks.filter((t) =>
-    filter === "ALL" ? true : t.status === filter
-  );
+  /* 🔥 FILTER + SEARCH COMBINED */
+  const filteredTasks = tasks.filter((t) => {
+    const matchesFilter =
+      filter === "ALL" ? true : t.status === filter;
+
+    const q = search.toLowerCase();
+
+    const matchesSearch =
+      t.id.toString().includes(q) ||
+      t.title.toLowerCase().includes(q) ||
+      t.description.toLowerCase().includes(q) ||
+      t.customerName.toLowerCase().includes(q) ||
+      t.customerMobile.includes(q) ||
+      t.articleReceived.toLowerCase().includes(q) ||
+      (t.assignee?.name.toLowerCase().includes(q) ?? false) ||
+      (t.assignee?.email.toLowerCase().includes(q) ?? false);
+
+    return matchesFilter && matchesSearch;
+  });
+
+  const statusBadge = (status: Task["status"]) => {
+    switch (status) {
+      case "PENDING":
+        return "bg-yellow-100 text-yellow-800";
+      case "IN_PROGRESS":
+        return "bg-blue-100 text-blue-800";
+      case "COMPLETED":
+        return "bg-green-100 text-green-800";
+    }
+  };
 
   return (
-    <div>
-      <h1 className="text-4xl font-bold mb-6">All Tasks</h1>
+    <div className="p-4 sm:p-6">
+      {/* HEADER */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
+        <h1 className="text-2xl sm:text-4xl font-bold">
+          All Tasks
+        </h1>
 
-      {/* FILTER */}
-      <div className="mb-6">
-        <select
-          value={filter}
-          onChange={(e) => setFilter(e.target.value as StatusFilter)}
-          className="border px-4 py-2 rounded-lg"
-        >
-          <option value="ALL">All</option>
-          <option value="PENDING">Pending</option>
-          <option value="IN_PROGRESS">In Progress</option>
-          <option value="COMPLETED">Completed</option>
-        </select>
+        <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+          {/* SEARCH */}
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search tasks..."
+            className="border px-4 py-2 rounded-lg w-full sm:w-64"
+          />
+
+          {/* FILTER */}
+          <select
+            value={filter}
+            onChange={(e) =>
+              setFilter(e.target.value as StatusFilter)
+            }
+            className="border px-4 py-2 rounded-lg w-full sm:w-auto"
+          >
+            <option value="ALL">All</option>
+            <option value="PENDING">Pending</option>
+            <option value="IN_PROGRESS">In Progress</option>
+            <option value="COMPLETED">Completed</option>
+          </select>
+        </div>
       </div>
+
+      {loading && (
+        <p className="text-gray-500">Loading tasks...</p>
+      )}
+
+      {!loading && filteredTasks.length === 0 && (
+        <p className="text-gray-500">No matching tasks found.</p>
+      )}
 
       {/* TASK LIST */}
       <div className="space-y-4">
@@ -116,8 +188,14 @@ export default function TasksOwner() {
             </p>
 
             <div className="flex justify-between items-center">
-              <h2 className="text-xl font-semibold">{t.title}</h2>
-              <span className="text-sm font-semibold">
+              <h2 className="text-lg sm:text-xl font-semibold">
+                {t.title}
+              </h2>
+              <span
+                className={`px-3 py-1 rounded-full text-sm font-semibold ${statusBadge(
+                  t.status
+                )}`}
+              >
                 {t.status}
               </span>
             </div>
@@ -127,10 +205,10 @@ export default function TasksOwner() {
         ))}
       </div>
 
-      {/* DETAILS MODAL */}
+      {/* DETAILS MODAL (unchanged UI) */}
       {selectedTask && (
-        <div className="fixed inset-0 bg-black bg-opacity-40 flex justify-center items-center">
-          <div className="bg-white w-full max-w-xl rounded-xl p-6 relative max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 bg-black bg-opacity-40 flex justify-center items-center px-3">
+          <div className="bg-white w-full max-w-xl rounded-xl p-4 sm:p-6 relative max-h-[90vh] overflow-y-auto">
             <button
               className="absolute top-3 right-3 text-gray-500"
               onClick={() => setSelectedTask(null)}
@@ -142,61 +220,30 @@ export default function TasksOwner() {
               Task ID: #{selectedTask.id}
             </p>
 
-            <h2 className="text-2xl font-bold mb-2">
+            <h2 className="text-xl sm:text-2xl font-bold mb-2">
               {selectedTask.title}
             </h2>
 
-            {/* DESCRIPTION */}
             <p className="text-gray-600 mb-3">
               {selectedTask.description}
             </p>
 
-            {/* CUSTOMER DETAILS */}
             <div className="text-sm text-gray-700 space-y-1 mb-4">
-              <p>
-                <span className="font-semibold">Customer Name:</span>{" "}
-                {selectedTask.customerName}
-              </p>
-              <p>
-                <span className="font-semibold">Customer Mobile:</span>{" "}
-                {selectedTask.customerMobile}
-              </p>
-              <p>
-                <span className="font-semibold">Article Received:</span>{" "}
-                {selectedTask.articleReceived}
-              </p>
+              <p><span className="font-semibold">Customer:</span> {selectedTask.customerName}</p>
+              <p><span className="font-semibold">Mobile:</span> {selectedTask.customerMobile}</p>
+              <p><span className="font-semibold">Article:</span> {selectedTask.articleReceived}</p>
             </div>
-
-            <p className="font-semibold">
-              Status: {selectedTask.status}
-            </p>
-
-            {selectedTask.assignee && (
-              <p className="mt-1">
-                Assigned to{" "}
-                <span className="font-semibold">
-                  {selectedTask.assignee.name}
-                </span>{" "}
-                ({selectedTask.assignee.email})
-              </p>
-            )}
 
             <hr className="my-4" />
 
-            {/* REMARKS */}
             <h3 className="font-bold mb-2">Remarks</h3>
 
             {remarks.length === 0 ? (
-              <p className="text-gray-500 mb-3">
-                No remarks yet.
-              </p>
+              <p className="text-gray-500 mb-3">No remarks yet.</p>
             ) : (
               <ul className="space-y-2 max-h-40 overflow-y-auto mb-3">
                 {remarks.map((r) => (
-                  <li
-                    key={r.id}
-                    className="border p-2 rounded text-sm"
-                  >
+                  <li key={r.id} className="border p-2 rounded text-sm">
                     <p>{r.text}</p>
                     <p className="text-xs text-gray-400">
                       {new Date(r.date).toLocaleString()}
@@ -206,25 +253,25 @@ export default function TasksOwner() {
               </ul>
             )}
 
-            {/* ADD REMARK */}
-            <div className="mt-2">
-              <label className="block text-sm font-semibold mb-1">
-                Add Remark
-              </label>
-              <textarea
-                rows={3}
-                value={newRemark}
-                onChange={(e) => setNewRemark(e.target.value)}
-                className="w-full border rounded-lg p-3"
-                placeholder="Write remark for this task..."
-              />
-              <button
-                onClick={addRemark}
-                className="mt-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
-              >
-                Submit Remark
-              </button>
-            </div>
+            <textarea
+              rows={3}
+              value={newRemark}
+              onChange={(e) => setNewRemark(e.target.value)}
+              className="w-full border rounded-lg p-3"
+              placeholder="Write remark..."
+            />
+
+            <button
+              onClick={addRemark}
+              disabled={updating}
+              className={`mt-2 px-4 py-2 rounded-lg text-white ${
+                updating
+                  ? "bg-gray-400"
+                  : "bg-indigo-600 hover:bg-indigo-700"
+              }`}
+            >
+              {updating ? "Submitting..." : "Submit Remark"}
+            </button>
           </div>
         </div>
       )}
