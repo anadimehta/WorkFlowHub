@@ -7,6 +7,10 @@ interface Remark {
   id: number;
   text: string;
   date: string;
+  user: {
+    name: string;
+    role: "OWNER" | "WORKER";
+  };
 }
 
 interface Task {
@@ -40,10 +44,17 @@ export default function TasksOwner() {
   const [loading, setLoading] = useState(false);
   const [updating, setUpdating] = useState(false);
 
+  const token = localStorage.getItem("token");
+
+  /* ================= LOAD TASKS ================= */
   async function load() {
     setLoading(true);
     try {
-      const res = await fetch("http://localhost:4000/tasks/all");
+      const res = await fetch("http://localhost:4000/tasks/all", {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
       const data = await res.json();
       setTasks(data);
     } catch {
@@ -53,10 +64,16 @@ export default function TasksOwner() {
     }
   }
 
+  /* ================= OPEN TASK ================= */
   async function openTask(task: Task) {
     try {
       const res = await fetch(
-        `http://localhost:4000/tasks/${task.id}/details`
+        `http://localhost:4000/tasks/${task.id}/details`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
       );
       const data = await res.json();
 
@@ -68,6 +85,7 @@ export default function TasksOwner() {
     }
   }
 
+  /* ================= ADD REMARK ================= */
   async function addRemark() {
     if (!selectedTask || !newRemark.trim() || updating) {
       toast.warning("Remark cannot be empty");
@@ -81,7 +99,10 @@ export default function TasksOwner() {
         `http://localhost:4000/tasks/${selectedTask.id}/status`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
           body: JSON.stringify({
             status: null,
             remarks: newRemark
@@ -90,7 +111,7 @@ export default function TasksOwner() {
       );
 
       toast.success("Remark added");
-      openTask(selectedTask);
+      openTask(selectedTask); // refresh modal
     } catch {
       toast.error("Failed to add remark");
     } finally {
@@ -102,7 +123,7 @@ export default function TasksOwner() {
     load();
   }, []);
 
-  /* 🔥 FILTER + SEARCH COMBINED */
+  /* ================= FILTER + SEARCH ================= */
   const filteredTasks = tasks.filter((t) => {
     const matchesFilter =
       filter === "ALL" ? true : t.status === filter;
@@ -142,22 +163,19 @@ export default function TasksOwner() {
         </h1>
 
         <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-          {/* SEARCH */}
           <input
-            type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search tasks..."
             className="border px-4 py-2 rounded-lg w-full sm:w-64"
           />
 
-          {/* FILTER */}
           <select
             value={filter}
             onChange={(e) =>
               setFilter(e.target.value as StatusFilter)
             }
-            className="border px-4 py-2 rounded-lg w-full sm:w-auto"
+            className="border px-4 py-2 rounded-lg"
           >
             <option value="ALL">All</option>
             <option value="PENDING">Pending</option>
@@ -167,9 +185,7 @@ export default function TasksOwner() {
         </div>
       </div>
 
-      {loading && (
-        <p className="text-gray-500">Loading tasks...</p>
-      )}
+      {loading && <p className="text-gray-500">Loading tasks...</p>}
 
       {!loading && filteredTasks.length === 0 && (
         <p className="text-gray-500">No matching tasks found.</p>
@@ -181,16 +197,14 @@ export default function TasksOwner() {
           <div
             key={t.id}
             onClick={() => openTask(t)}
-            className="bg-white p-5 rounded-xl shadow cursor-pointer hover:shadow-lg transition"
+            className="bg-white p-5 rounded-xl shadow cursor-pointer hover:shadow-lg"
           >
             <p className="text-xs text-gray-400">
               Task ID: #{t.id}
             </p>
 
             <div className="flex justify-between items-center">
-              <h2 className="text-lg sm:text-xl font-semibold">
-                {t.title}
-              </h2>
+              <h2 className="text-lg font-semibold">{t.title}</h2>
               <span
                 className={`px-3 py-1 rounded-full text-sm font-semibold ${statusBadge(
                   t.status
@@ -205,10 +219,10 @@ export default function TasksOwner() {
         ))}
       </div>
 
-      {/* DETAILS MODAL (unchanged UI) */}
+      {/* DETAILS MODAL */}
       {selectedTask && (
         <div className="fixed inset-0 bg-black bg-opacity-40 flex justify-center items-center px-3">
-          <div className="bg-white w-full max-w-xl rounded-xl p-4 sm:p-6 relative max-h-[90vh] overflow-y-auto">
+          <div className="bg-white w-full max-w-xl rounded-xl p-6 relative max-h-[90vh] overflow-y-auto">
             <button
               className="absolute top-3 right-3 text-gray-500"
               onClick={() => setSelectedTask(null)}
@@ -220,7 +234,7 @@ export default function TasksOwner() {
               Task ID: #{selectedTask.id}
             </p>
 
-            <h2 className="text-xl sm:text-2xl font-bold mb-2">
+            <h2 className="text-2xl font-bold mb-2">
               {selectedTask.title}
             </h2>
 
@@ -229,30 +243,47 @@ export default function TasksOwner() {
             </p>
 
             <div className="text-sm text-gray-700 space-y-1 mb-4">
-              <p><span className="font-semibold">Customer:</span> {selectedTask.customerName}</p>
-              <p><span className="font-semibold">Mobile:</span> {selectedTask.customerMobile}</p>
-              <p><span className="font-semibold">Article:</span> {selectedTask.articleReceived}</p>
+              <p><b>Customer:</b> {selectedTask.customerName}</p>
+              <p><b>Mobile:</b> {selectedTask.customerMobile}</p>
+              <p><b>Article:</b> {selectedTask.articleReceived}</p>
             </div>
 
             <hr className="my-4" />
 
+            {/* REMARKS */}
             <h3 className="font-bold mb-2">Remarks</h3>
 
             {remarks.length === 0 ? (
               <p className="text-gray-500 mb-3">No remarks yet.</p>
             ) : (
-              <ul className="space-y-2 max-h-40 overflow-y-auto mb-3">
+              <ul className="space-y-3 max-h-40 overflow-y-auto mb-3">
                 {remarks.map((r) => (
-                  <li key={r.id} className="border p-2 rounded text-sm">
-                    <p>{r.text}</p>
-                    <p className="text-xs text-gray-400">
-                      {new Date(r.date).toLocaleString()}
-                    </p>
+                  <li
+                    key={r.id}
+                    className="border p-3 rounded-lg text-sm"
+                  >
+                    <p className="font-medium">{r.text}</p>
+
+                    <div className="flex justify-between text-xs mt-1">
+                      <span
+                        className={`font-semibold ${
+                          r.user.role === "OWNER"
+                            ? "text-indigo-600"
+                            : "text-green-600"
+                        }`}
+                      >
+                        {r.user.name} ({r.user.role})
+                      </span>
+                      <span className="text-gray-400">
+                        {new Date(r.date).toLocaleString()}
+                      </span>
+                    </div>
                   </li>
                 ))}
               </ul>
             )}
 
+            {/* ADD REMARK */}
             <textarea
               rows={3}
               value={newRemark}

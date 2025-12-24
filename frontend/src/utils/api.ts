@@ -53,11 +53,24 @@ export async function updateTaskStatus(id: number, status: string) {
 }
 
 export async function addRemark(taskId: number, text: string) {
-  const res = await fetch(`http://localhost:4000/tasks/${taskId}/remarks`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text })
-  });
+  const userId = Number(localStorage.getItem("userId"));
+
+  const res = await fetch(
+    `http://localhost:4000/tasks/${taskId}/status`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        status: null,
+        remarks: text,
+        userId
+      })
+    }
+  );
+
+  if (!res.ok) {
+    throw new Error("Failed to add remark");
+  }
 
   return res.json();
 }

@@ -1,28 +1,12 @@
 const express = require("express");
 const prisma = require("../db");
+const authMiddleware = require("../middleware/auth");
 
 const router = express.Router();
 
-
-/* OWNER — CREATE TASK */
-// router.post("/create", async (req, res) => {
-//   const { title, description, assigneeId } = req.body;
-
-//   try {
-//     const task = await prisma.task.create({
-//       data: {
-//         title,
-//         description,
-//         assigneeId: Number(assigneeId)
-//       }
-//     });
-
-//     res.json({ success: true, task });
-//   } catch (e) {
-//     res.json({ error: e.message });
-//   }
-// });
-
+/* =========================
+   CREATE TASK (OWNER)
+========================= */
 router.post("/create", async (req, res) => {
   const {
     title,
@@ -51,119 +35,155 @@ router.post("/create", async (req, res) => {
   }
 });
 
-
-
-/* OWNER — GET ALL TASKS */
+/* =========================
+   OWNER — GET ALL TASKS
+========================= */
 router.get("/all", async (req, res) => {
-  const tasks = await prisma.task.findMany({
-    include: {
-      assignee: true,
-      remarks: {
-        orderBy: { date: "desc" }
-      }
-    },
-    orderBy: { id: "desc" }
-  });
+  try {
+    const tasks = await prisma.task.findMany({
+      include: {
+        assignee: true,
+        remarks: {
+          orderBy: { date: "desc" },
+          include: {
+            user: {
+              select: {
+                name: true,
+                role: true
+              }
+            }
+          }
+        }
+      },
+      orderBy: { id: "desc" }
+    });
 
-  res.json(tasks);
+    res.json(tasks);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
 });
 
-
-/* WORKER — GET MY TASKS */
+/* =========================
+   WORKER — GET MY TASKS
+========================= */
 router.get("/my/:id", async (req, res) => {
   const userId = Number(req.params.id);
 
-  const tasks = await prisma.task.findMany({
-    where: { assigneeId: userId },
-    include: {
-      remarks: {
-        orderBy: { date: "desc" }
-      }
-    },
-    orderBy: { id: "desc" }
-  });
+  try {
+    const tasks = await prisma.task.findMany({
+      where: { assigneeId: userId },
+      include: {
+        remarks: {
+          orderBy: { date: "desc" },
+          include: {
+            user: {
+              select: {
+                name: true,
+                role: true
+              }
+            }
+          }
+        }
+      },
+      orderBy: { id: "desc" }
+    });
 
-  res.json(tasks);
+    res.json(tasks);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
 });
 
-
+/* =========================
+   APPROVE TASK (OWNER)
+========================= */
 router.post("/:id/approve", async (req, res) => {
-  console.log("🔥 APPROVE API HIT");
-  console.log("Task ID:", req.params.id);
-
   const taskId = Number(req.params.id);
 
-  const task = await prisma.task.update({
-    where: { id: taskId },
-    data: { approved: true }
-  });
+  try {
+    const task = await prisma.task.update({
+      where: { id: taskId },
+      data: { approved: true }
+    });
 
-  console.log("✅ UPDATED TASK:", task);
-
-  res.json(task);
+    res.json(task);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
 });
 
-// GET TASK DETAILS + REMARKS
+/* =========================
+   GET TASK DETAILS
+========================= */
 router.get("/:id/details", async (req, res) => {
   const taskId = Number(req.params.id);
 
-  const task = await prisma.task.findUnique({
-    where: { id: taskId },
-    include: {
-      assignee: true,
-      remarks: {
-        orderBy: { date: "desc" }
+  try {
+    const task = await prisma.task.findUnique({
+      where: { id: taskId },
+      include: {
+        assignee: true,
+        remarks: {
+          orderBy: { date: "desc" },
+          include: {
+            user: {
+              select: {
+                name: true,
+                role: true
+              }
+            }
+          }
+        }
       }
-    }
-  });
+    });
 
-  res.json(task);
+    res.json(task);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
 });
 
-
-
-router.post("/:taskId/status", async (req, res) => {
+/* =========================
+   UPDATE STATUS / ADD REMARK
+   (OWNER + WORKER)
+========================= */
+router.post("/:taskId/status", authMiddleware, async (req, res) => {
   try {
     const taskId = Number(req.params.taskId);
     const { status, remarks } = req.body;
+    const userId = req.user.id;
 
-    console.log("📩 Incoming Update Request");
-    console.log("Task ID:", taskId);
+    console.log("📩 Incoming Update");
+    console.log("Task:", taskId);
     console.log("Status:", status);
-    console.log("Remarks:", remarks);
+    console.log("Remark:", remarks);
+    console.log("User:", userId);
 
-    // 1️⃣ Update task status ONLY if status is not null
+    // 1️⃣ Update status if provided
     if (status !== null && status !== undefined) {
       await prisma.task.update({
         where: { id: taskId },
         data: { status }
       });
-      console.log("✔️ Status Updated");
-    } else {
-      console.log("⚠️ Status not updated (null received)");
     }
 
-    // 2️⃣ Save remark ONLY if it's not empty
+    // 2️⃣ Save remark with USER
     if (remarks && remarks.trim() !== "") {
       await prisma.remark.create({
         data: {
           taskId,
           text: remarks,
-          date: new Date()
+          userId
         }
       });
-      console.log("✔️ Remark saved!");
-    } else {
-      console.log("⚠️ No remark added");
     }
 
     res.json({ success: true });
-
   } catch (err) {
-    console.log("❌ SERVER ERROR:", err);
+    console.error("❌ ERROR:", err);
     res.status(500).json({ error: err.message });
   }
 });
-
 
 module.exports = router;

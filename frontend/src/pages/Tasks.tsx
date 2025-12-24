@@ -7,6 +7,10 @@ interface Remark {
   id: number;
   text: string;
   date: string;
+  user?: {
+    name: string;
+    role: "OWNER" | "WORKER";
+  };
 }
 
 interface Task {
@@ -34,13 +38,21 @@ export default function Tasks() {
   const [updating, setUpdating] = useState(false);
 
   const userId = localStorage.getItem("userId");
+  const token = localStorage.getItem("token");
 
+  /* ================= LOAD TASKS ================= */
   async function load() {
     setLoading(true);
     try {
       const res = await fetch(
-        `http://localhost:4000/tasks/my/${userId}`
+        `http://localhost:4000/tasks/my/${userId}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
       );
+
       const data = await res.json();
 
       const sorted = [...data].sort((a, b) => {
@@ -64,6 +76,7 @@ export default function Tasks() {
     setNewRemark("");
   }
 
+  /* ================= ADD REMARK ================= */
   async function addRemark() {
     if (!selectedTask || !newRemark.trim() || updating) {
       toast.warning("Remark cannot be empty");
@@ -77,7 +90,10 @@ export default function Tasks() {
         `http://localhost:4000/tasks/${selectedTask.id}/status`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
           body: JSON.stringify({
             status: null,
             remarks: newRemark
@@ -88,11 +104,11 @@ export default function Tasks() {
       toast.success("Remark added");
       setNewRemark("");
 
-      const updatedTasks = await load();
-      const updatedTask = updatedTasks.find(
+      const updated = await load();
+      const refreshed = updated.find(
         (t) => t.id === selectedTask.id
       );
-      if (updatedTask) setSelectedTask(updatedTask);
+      if (refreshed) setSelectedTask(refreshed);
     } catch {
       toast.error("Failed to add remark");
     } finally {
@@ -100,14 +116,15 @@ export default function Tasks() {
     }
   }
 
+  /* ================= UPDATE STATUS ================= */
   async function updateStatus(status: Task["status"]) {
     if (!selectedTask || updating) return;
 
     if (status === "COMPLETED") {
-      const confirm = window.confirm(
-        "Are you sure you want to mark this task as COMPLETED?"
+      const ok = window.confirm(
+        "Mark this task as COMPLETED?"
       );
-      if (!confirm) return;
+      if (!ok) return;
     }
 
     setUpdating(true);
@@ -117,7 +134,10 @@ export default function Tasks() {
         `http://localhost:4000/tasks/${selectedTask.id}/status`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
           body: JSON.stringify({
             status,
             remarks: ""
@@ -127,11 +147,11 @@ export default function Tasks() {
 
       toast.success("Status updated");
 
-      const updatedTasks = await load();
-      const updatedTask = updatedTasks.find(
+      const updated = await load();
+      const refreshed = updated.find(
         (t) => t.id === selectedTask.id
       );
-      if (updatedTask) setSelectedTask(updatedTask);
+      if (refreshed) setSelectedTask(refreshed);
     } catch {
       toast.error("Failed to update status");
     } finally {
@@ -142,6 +162,24 @@ export default function Tasks() {
   useEffect(() => {
     load();
   }, []);
+
+  /* ================= FILTER + SEARCH ================= */
+  const filteredTasks = tasks.filter((t) => {
+    const matchesFilter =
+      filter === "ALL" ? true : t.status === filter;
+
+    const q = search.toLowerCase();
+
+    const matchesSearch =
+      t.id.toString().includes(q) ||
+      t.title.toLowerCase().includes(q) ||
+      t.description.toLowerCase().includes(q) ||
+      t.customerName.toLowerCase().includes(q) ||
+      t.customerMobile.includes(q) ||
+      t.articleReceived.toLowerCase().includes(q);
+
+    return matchesFilter && matchesSearch;
+  });
 
   const statusColor = (status: Task["status"]) => {
     switch (status) {
@@ -154,49 +192,28 @@ export default function Tasks() {
     }
   };
 
-  // 🔥 FILTER + SEARCH COMBINED
-  const filteredTasks = tasks.filter((t) => {
-    const matchesFilter =
-      filter === "ALL" ? true : t.status === filter;
-
-    const q = search.toLowerCase();
-
-    const matchesSearch =
-      t.title.toLowerCase().includes(q) ||
-      t.description.toLowerCase().includes(q) ||
-      t.customerName.toLowerCase().includes(q) ||
-      t.customerMobile.includes(q) ||
-      t.articleReceived.toLowerCase().includes(q) ||
-      t.id.toString().includes(q);
-
-    return matchesFilter && matchesSearch;
-  });
-
   return (
     <div className="p-4 sm:p-6">
       {/* HEADER */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
+      <div className="flex flex-col sm:flex-row gap-3 sm:justify-between mb-6">
         <h1 className="text-2xl sm:text-4xl font-bold">
           My Tasks
         </h1>
 
-        <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-          {/* SEARCH */}
+        <div className="flex gap-3 flex-col sm:flex-row">
           <input
-            type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search tasks..."
-            className="border px-4 py-2 rounded-lg w-full sm:w-64"
+            className="border px-4 py-2 rounded-lg"
           />
 
-          {/* FILTER */}
           <select
             value={filter}
             onChange={(e) =>
               setFilter(e.target.value as StatusFilter)
             }
-            className="border px-4 py-2 rounded-lg w-full sm:w-auto"
+            className="border px-4 py-2 rounded-lg"
           >
             <option value="ALL">All</option>
             <option value="PENDING">Pending</option>
@@ -206,14 +223,10 @@ export default function Tasks() {
         </div>
       </div>
 
-      {loading && (
-        <p className="text-gray-500">Loading tasks...</p>
-      )}
+      {loading && <p className="text-gray-500">Loading...</p>}
 
       {!loading && filteredTasks.length === 0 && (
-        <p className="text-gray-500">
-          No matching tasks found.
-        </p>
+        <p className="text-gray-500">No tasks found.</p>
       )}
 
       {/* TASK LIST */}
@@ -222,18 +235,16 @@ export default function Tasks() {
           <div
             key={t.id}
             onClick={() => openTask(t)}
-            className="bg-white p-5 rounded-xl shadow cursor-pointer hover:shadow-lg transition"
+            className="bg-white p-5 rounded-xl shadow cursor-pointer hover:shadow-lg"
           >
             <p className="text-xs text-gray-400">
               Task ID: #{t.id}
             </p>
 
             <div className="flex justify-between items-center">
-              <h2 className="text-lg sm:text-xl font-semibold">
-                {t.title}
-              </h2>
+              <h2 className="font-semibold">{t.title}</h2>
               <span
-                className={`px-3 py-1 rounded-full text-sm font-semibold ${statusColor(
+                className={`px-3 py-1 rounded-full text-sm ${statusColor(
                   t.status
                 )}`}
               >
@@ -246,10 +257,10 @@ export default function Tasks() {
         ))}
       </div>
 
-      {/* DETAILS MODAL (same as before) */}
+      {/* DETAILS MODAL */}
       {selectedTask && (
         <div className="fixed inset-0 bg-black bg-opacity-40 flex justify-center items-center px-3">
-          <div className="bg-white w-full max-w-xl rounded-xl p-4 sm:p-6 relative max-h-[90vh] overflow-y-auto">
+          <div className="bg-white w-full max-w-xl rounded-xl p-6 relative max-h-[90vh] overflow-y-auto">
             <button
               className="absolute top-3 right-3 text-gray-500"
               onClick={() => setSelectedTask(null)}
@@ -261,7 +272,7 @@ export default function Tasks() {
               Task ID: #{selectedTask.id}
             </p>
 
-            <h2 className="text-xl sm:text-2xl font-bold mb-2">
+            <h2 className="text-2xl font-bold mb-2">
               {selectedTask.title}
             </h2>
 
@@ -269,30 +280,36 @@ export default function Tasks() {
               {selectedTask.description}
             </p>
 
-            <div className="text-sm text-gray-700 space-y-1 mb-4">
-              <p><span className="font-semibold">Customer:</span> {selectedTask.customerName}</p>
-              <p><span className="font-semibold">Mobile:</span> {selectedTask.customerMobile}</p>
-              <p><span className="font-semibold">Article:</span> {selectedTask.articleReceived}</p>
+            <div className="text-sm mb-4">
+              <p><b>Customer:</b> {selectedTask.customerName}</p>
+              <p><b>Mobile:</b> {selectedTask.customerMobile}</p>
+              <p><b>Article:</b> {selectedTask.articleReceived}</p>
             </div>
-
-            <p className="font-semibold mb-3">
-              Status: {selectedTask.status}
-            </p>
 
             <hr className="my-4" />
 
             <h3 className="font-bold mb-2">Remarks</h3>
 
             {selectedTask.remarks.length === 0 ? (
-              <p className="text-gray-500 mb-3">No remarks yet.</p>
+              <p className="text-gray-500">No remarks yet.</p>
             ) : (
-              <ul className="space-y-2 max-h-40 overflow-y-auto mb-3">
+              <ul className="space-y-2 mb-3">
                 {selectedTask.remarks.map((r) => (
-                  <li key={r.id} className="border p-2 rounded text-sm">
-                    <p>{r.text}</p>
-                    <p className="text-xs text-gray-400">
-                      {new Date(r.date).toLocaleString()}
-                    </p>
+                  <li
+                    key={r.id}
+                    className="border p-2 rounded text-sm"
+                  >
+                    <div className="flex justify-between">
+                      <span className="font-semibold">
+                        {r.user
+                          ? `${r.user.name} (${r.user.role})`
+                          : "System"}
+                      </span>
+                      <span className="text-xs text-gray-400">
+                        {new Date(r.date).toLocaleString()}
+                      </span>
+                    </div>
+                    <p className="mt-1">{r.text}</p>
                   </li>
                 ))}
               </ul>
@@ -309,11 +326,7 @@ export default function Tasks() {
             <button
               onClick={addRemark}
               disabled={updating}
-              className={`mt-2 px-4 py-2 rounded-lg text-white ${
-                updating
-                  ? "bg-gray-400"
-                  : "bg-indigo-600 hover:bg-indigo-700"
-              }`}
+              className="mt-2 px-4 py-2 bg-indigo-600 text-white rounded-lg"
             >
               {updating ? "Submitting..." : "Submit Remark"}
             </button>
@@ -321,19 +334,19 @@ export default function Tasks() {
             <div className="flex gap-3 mt-4">
               <button
                 onClick={() => updateStatus("PENDING")}
-                className="px-4 py-2 bg-yellow-500 text-white rounded"
+                className="bg-yellow-500 text-white px-4 py-2 rounded"
               >
                 Pending
               </button>
               <button
                 onClick={() => updateStatus("IN_PROGRESS")}
-                className="px-4 py-2 bg-blue-600 text-white rounded"
+                className="bg-blue-600 text-white px-4 py-2 rounded"
               >
                 In Progress
               </button>
               <button
                 onClick={() => updateStatus("COMPLETED")}
-                className="px-4 py-2 bg-green-600 text-white rounded"
+                className="bg-green-600 text-white px-4 py-2 rounded"
               >
                 Completed
               </button>
