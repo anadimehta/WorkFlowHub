@@ -51,3 +51,6 @@ app.use("/auth", authRoutes);
 app.use("/tasks", taskRoutes);
 
 app.listen(4000, () => console.log("Backend running on port 4000"));
+app.get("/", (req, res) => {
+  res.send("🚀 Task Tracker Backend is running");
+});

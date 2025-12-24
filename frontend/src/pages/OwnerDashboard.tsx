@@ -1,126 +1,68 @@
-import { useEffect, useState } from "react";
-import { toast } from "react-toastify";
+import { useNavigate } from "react-router-dom";
 
-interface Worker {
-  id: string;
-  name: string;
-  email: string;
-}
-
-export default function CreateTask() {
-  const [workers, setWorkers] = useState<Worker[]>([]);
-  const [task, setTask] = useState({
-    title: "",
-    description: "",
-    assigneeId: ""
-  });
-
-  function handleChange(
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
-  ) {
-    setTask({ ...task, [e.target.name]: e.target.value });
-  }
-
-  async function loadWorkers() {
-    try {
-      const res = await fetch("http://localhost:4000/auth/all-workers");
-      const data = await res.json();
-      setWorkers(data);
-    } catch (err) {
-      toast.error("Failed to load workers");
-    }
-  }
-
-  async function create() {
-    if (!task.title || !task.description || !task.assigneeId) {
-      toast.warning("Please fill all fields");
-      return;
-    }
-
-    const res = await fetch("http://localhost:4000/tasks/create", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(task)
-    });
-
-    const data = await res.json();
-
-    if (data.error) {
-      toast.error(data.error);
-    } else {
-      toast.success("Task created successfully 🎉");
-      setTask({ title: "", description: "", assigneeId: "" });
-    }
-  }
-
-  useEffect(() => {
-    loadWorkers();
-  }, []);
+export default function OwnerDashboard() {
+  const nav = useNavigate();
 
   return (
-    <div className="max-w-3xl mx-auto">
-      <div className="bg-white rounded-2xl shadow p-8">
-        <h1 className="text-3xl font-bold mb-2">Create New Task</h1>
-        <p className="text-gray-500 mb-6">
-          Assign a task to a worker with clear details
-        </p>
+    <div className="p-4 sm:p-6">
+      <h1 className="text-2xl sm:text-4xl font-bold mb-6">
+        Owner Dashboard
+      </h1>
 
-        {/* Task Title */}
-        <div className="mb-5">
-          <label className="block text-sm font-semibold mb-1">
-            Task Title
-          </label>
-          <input
-            name="title"
-            value={task.title}
-            onChange={handleChange}
-            placeholder="Enter task title"
-            className="w-full border rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
-        </div>
-
-        {/* Description */}
-        <div className="mb-5">
-          <label className="block text-sm font-semibold mb-1">
-            Description
-          </label>
-          <textarea
-            name="description"
-            value={task.description}
-            onChange={handleChange}
-            placeholder="Describe the task clearly"
-            rows={4}
-            className="w-full border rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
-        </div>
-
-        {/* Assign Worker */}
-        <div className="mb-8">
-          <label className="block text-sm font-semibold mb-1">
-            Assign To
-          </label>
-          <select
-            name="assigneeId"
-            value={task.assigneeId}
-            onChange={handleChange}
-            className="w-full border rounded-lg px-4 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          >
-            <option value="">Select a worker</option>
-            {workers.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.name} ({w.email})
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Action */}
-        <button
-          onClick={create}
-          className="w-full bg-indigo-600 text-white py-3 rounded-xl font-semibold hover:bg-indigo-700 transition"
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+        
+        {/* Pending Users */}
+        <div
+          className="bg-white p-5 sm:p-6 rounded-xl shadow hover:shadow-lg cursor-pointer transition active:scale-[0.98]"
+          onClick={() => nav("/approvals")}
         >
-          Create Task
-        </button>
+          <h2 className="text-lg sm:text-xl font-bold">
+            Pending Users
+          </h2>
+          <p className="text-gray-600 mt-2 text-sm sm:text-base">
+            Approve new workers joining the system
+          </p>
+        </div>
+
+        {/* Approve Tasks */}
+        <div
+          className="bg-white p-5 sm:p-6 rounded-xl shadow hover:shadow-lg cursor-pointer transition active:scale-[0.98]"
+          onClick={() => nav("/approve-tasks")}
+        >
+          <h2 className="text-lg sm:text-xl font-bold">
+            Approve Completed Tasks
+          </h2>
+          <p className="text-gray-600 mt-2 text-sm sm:text-base">
+            Approve tasks marked as completed
+          </p>
+        </div>
+
+        {/* All Tasks */}
+        <div
+          className="bg-white p-5 sm:p-6 rounded-xl shadow hover:shadow-lg cursor-pointer transition active:scale-[0.98]"
+          onClick={() => nav("/tasks")}
+        >
+          <h2 className="text-lg sm:text-xl font-bold">
+            All Tasks
+          </h2>
+          <p className="text-gray-600 mt-2 text-sm sm:text-base">
+            View and manage all tasks
+          </p>
+        </div>
+
+        {/* Create Task */}
+        <div
+          className="bg-white p-5 sm:p-6 rounded-xl shadow hover:shadow-lg cursor-pointer transition active:scale-[0.98]"
+          onClick={() => nav("/create-task")}
+        >
+          <h2 className="text-lg sm:text-xl font-bold">
+            Create Task
+          </h2>
+          <p className="text-gray-600 mt-2 text-sm sm:text-base">
+            Assign work to an employee
+          </p>
+        </div>
+
       </div>
     </div>
   );

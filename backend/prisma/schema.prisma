@@ -17,8 +17,8 @@ model User {
   verified  Boolean   @default(false)
   approved  Boolean   @default(false)
   tasks     Task[]
+  remarks   Remark[]
 }
-
 
 model OTP {
   id        Int      @id @default(autoincrement())
@@ -42,12 +42,12 @@ model Task {
   articleReceived String
 }
 
-
-
 model Remark {
   id        Int      @id @default(autoincrement())
   text      String
   date      DateTime @default(now())
   task      Task     @relation(fields: [taskId], references: [id])
   taskId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  userId    Int
 }

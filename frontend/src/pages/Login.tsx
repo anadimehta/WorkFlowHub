@@ -5,67 +5,86 @@ import { toast } from "react-toastify";
 
 export default function Login() {
   const nav = useNavigate();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [loggingIn, setLoggingIn] = useState(false);
 
   async function handleLogin() {
-  const data = await login(email, password);
+    if (loggingIn) return;
 
-  if (data.token) {
-    localStorage.setItem("token", data.token);
-    localStorage.setItem("role", data.role);
-    localStorage.setItem("userId", data.user.id);
-    localStorage.setItem("name", data.user.name); 
-    toast.success("Logged-In Successfully !")
-
-    if (data.role === "OWNER") {
-      nav("/owner-dashboard");
-    } else {
-      nav("/my-tasks");
+    if (!email || !password) {
+      toast.warning("Please enter email and password");
+      return;
     }
-  } else {
-    // alert(data.error);
-    toast.error("Invalid Credentials")
+
+    setLoggingIn(true);
+
+    try {
+      const data = await login(email, password);
+
+      if (data.token) {
+        localStorage.setItem("token", data.token);
+        localStorage.setItem("role", data.role);
+        localStorage.setItem("userId", data.user.id);
+        localStorage.setItem("name", data.user.name);
+
+        toast.success("Logged in successfully 🎉");
+
+        if (data.role === "OWNER") {
+          nav("/owner-dashboard");
+        } else {
+          nav("/my-tasks");
+        }
+      } else {
+        toast.error("Invalid credentials");
+      }
+    } catch {
+      toast.error("Login failed");
+    } finally {
+      setLoggingIn(false);
+    }
   }
-}
 
   return (
     <div className="min-h-screen bg-gray-100 flex items-center justify-center px-4">
-      <div className="bg-white shadow-xl rounded-xl p-8 max-w-md w-full">
-        <h1 className="text-3xl font-bold text-center mb-4">Sign In</h1>
-
-        {error && (
-          <p className="bg-red-100 text-red-600 p-2 mb-4 rounded">
-            {error}
-          </p>
-        )}
+      <div className="bg-white shadow-xl rounded-xl p-6 sm:p-8 max-w-md w-full">
+        <h1 className="text-2xl sm:text-3xl font-bold text-center mb-4">
+          Sign In
+        </h1>
 
         <input
           type="email"
           placeholder="Email"
-          className="w-full p-2 border rounded mb-3"
+          value={email}
           onChange={(e) => setEmail(e.target.value)}
+          className="w-full px-4 py-3 border rounded-lg mb-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
 
         <input
           type="password"
           placeholder="Password"
-          className="w-full p-2 border rounded mb-5"
+          value={password}
           onChange={(e) => setPassword(e.target.value)}
+          className="w-full px-4 py-3 border rounded-lg mb-5 focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
 
         <button
           onClick={handleLogin}
-          className="bg-blue-600 text-white w-full py-2 rounded hover:bg-blue-700"
+          disabled={loggingIn}
+          className={`w-full py-3 rounded-lg font-semibold text-white transition ${
+            loggingIn
+              ? "bg-gray-400 cursor-not-allowed"
+              : "bg-blue-600 hover:bg-blue-700"
+          }`}
         >
-          Login
+          {loggingIn ? "Logging in..." : "Login"}
         </button>
 
-        <p className="text-center mt-4">
+        <p className="text-center mt-4 text-sm">
           No account?{" "}
           <span
-            className="text-blue-600 cursor-pointer"
+            className="text-blue-600 cursor-pointer font-semibold"
             onClick={() => nav("/register")}
           >
             Register

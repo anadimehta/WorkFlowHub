@@ -12,63 +12,115 @@ export default function Register() {
     password: ""
   });
 
-  function handleChange(e: any) {
-    setForm({ ...form, [e.target.name]: e.target.value });
+  const [registering, setRegistering] = useState(false);
+
+  function handleChange(
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const { name, value } = e.target;
+
+    // ✅ Phone: allow only digits
+    if (name === "phone" && !/^\d*$/.test(value)) return;
+
+    setForm({ ...form, [name]: value });
   }
 
   async function handleRegister() {
-    const res = await fetch("http://localhost:4000/auth/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form)
-    });
+    if (registering) return;
 
-    const data = await res.json();
+    if (
+      !form.name ||
+      !form.email ||
+      !form.phone ||
+      !form.password
+    ) {
+      toast.warning("Please fill all fields");
+      return;
+    }
 
-    if (data.error) {
-      // alert(data.error);
-      toast.error("Enter correct input!")
-    } else {
-      nav("/otp", { state: { email: form.email } }); // pass email to OTP page
+    if (!/^\d{10}$/.test(form.phone)) {
+      toast.error("Phone number must be exactly 10 digits");
+      return;
+    }
+
+    setRegistering(true);
+
+    try {
+      const res = await fetch(
+        "http://localhost:4000/auth/register",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(form)
+        }
+      );
+
+      const data = await res.json();
+
+      if (data.error) {
+        toast.error("Enter correct input!");
+      } else {
+        toast.success("Registration successful 🎉");
+        nav("/otp", { state: { email: form.email } });
+      }
+    } catch {
+      toast.error("Registration failed");
+    } finally {
+      setRegistering(false);
     }
   }
 
   return (
-    <div className="min-h-screen flex justify-center items-center bg-gray-100">
-      <div className="bg-white shadow-xl p-8 rounded-xl w-full max-w-md">
-        <h1 className="text-3xl font-bold mb-6 text-center">Register</h1>
+    <div className="min-h-screen flex justify-center items-center bg-gray-100 px-4">
+      <div className="bg-white shadow-xl p-6 sm:p-8 rounded-xl w-full max-w-md">
+        <h1 className="text-2xl sm:text-3xl font-bold mb-6 text-center">
+          Register
+        </h1>
 
         <input
-          className="border p-2 w-full mb-3 rounded"
+          className="border px-4 py-3 w-full mb-3 rounded-lg"
           name="name"
           placeholder="Full Name"
+          value={form.name}
           onChange={handleChange}
         />
+
         <input
-          className="border p-2 w-full mb-3 rounded"
+          className="border px-4 py-3 w-full mb-3 rounded-lg"
           name="email"
           placeholder="Email"
+          value={form.email}
           onChange={handleChange}
         />
+
         <input
-          className="border p-2 w-full mb-3 rounded"
+          className="border px-4 py-3 w-full mb-3 rounded-lg"
           name="phone"
-          placeholder="Phone"
+          placeholder="Phone (10 digits)"
+          maxLength={10}
+          value={form.phone}
           onChange={handleChange}
         />
+
         <input
-          className="border p-2 w-full mb-3 rounded"
+          className="border px-4 py-3 w-full mb-4 rounded-lg"
           name="password"
           placeholder="Password"
           type="password"
+          value={form.password}
           onChange={handleChange}
         />
 
         <button
           onClick={handleRegister}
-          className="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700"
+          disabled={registering}
+          className={`w-full py-3 rounded-lg font-semibold text-white transition ${
+            registering
+              ? "bg-gray-400 cursor-not-allowed"
+              : "bg-blue-600 hover:bg-blue-700"
+          }`}
         >
-          Register
+          {registering ? "Registering..." : "Register"}
         </button>
       </div>
     </div>
