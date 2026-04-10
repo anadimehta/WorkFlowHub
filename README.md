@@ -1,2 +1,3 @@
-# Task-Tracker
-This is a full stack software for tracking the status of tasks assigned to various workers.
+# WorkFlowHub
+
+WorkFlowHub is a full-stack application for tracking the status of tasks assigned to various workers.

@@ -6,7 +6,63 @@ const { sendOTP } = require("../utils/email");
 
 const router = express.Router();
 const JWT_SECRET = "supersecretkey"; // change before deployment
+const authMiddleware = require("../middleware/auth");
 
+/* ---------------------------------------------------
+   GET CURRENT USER (PROFILE)
+--------------------------------------------------- */
+router.get("/me", authMiddleware, async (req, res) => {
+  try {
+    const userId = Number(req.user.id);
+    console.log("🔍 Fetching profile for User ID:", userId);
+    
+    if (isNaN(userId)) {
+      console.log("❌ Invalid ID in token:", req.user.id);
+      return res.status(401).json({ error: "Invalid identity credentials in session" });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        role: true,
+        profilePic: true
+      }
+    });
+
+    if (!user) {
+      console.log("❌ User not found in database:", userId);
+      return res.status(404).json({ error: "Identity profile not found in system" });
+    }
+
+    res.json(user);
+  } catch (err) {
+    console.error("❌ PROFILE SERVER ERROR:", err);
+    res.status(500).json({ 
+      error: `Internal Execution Error: ${err.message}`,
+      details: err.stack
+    });
+  }
+});
+
+/* ---------------------------------------------------
+   UPDATE PROFILE PHOTO
+--------------------------------------------------- */
+router.post("/profile-pic", authMiddleware, async (req, res) => {
+  try {
+    const { profilePic } = req.body;
+    await prisma.user.update({
+      where: { id: req.user.id },
+      data: { profilePic }
+    });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 /* ---------------------------------------------------
    REGISTER USER (SENDS OTP TO EMAIL)
@@ -203,6 +259,52 @@ router.get("/all-workers", async (req, res) => {
 
   res.json(workers);
 });
+
+// FORGOT PASSWORD (SENDS OTP TO EMAIL)
+
+router.post("/forgot-password", async (req, res) => {
+  const { email } = req.body;
+
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user) return res.json({ error: "User not found" });
+
+  const otp = Math.floor(100000 + Math.random() * 900000).toString();
+
+  await prisma.oTP.create({
+    data: {
+      email,
+      code: otp
+    }
+  });
+
+  await sendOTP(email, otp);
+
+  res.json({ message: "OTP sent to your email" });
+});
+
+//PASSWORD RESET (VERIFIES OTP AND UPDATES PASSWORD)
+
+router.post("/reset-password", async (req, res) => {
+  const { email, otp, newPassword } = req.body;
+
+  const record = await prisma.oTP.findFirst({
+    where: { email, code: otp }
+  });
+
+  if (!record) return res.json({ error: "Invalid OTP" });
+
+  const hashed = await bcrypt.hash(newPassword, 10);
+
+  await prisma.user.update({
+    where: { email },
+    data: { password: hashed }
+  });
+
+  await prisma.oTP.deleteMany({ where: { email } });
+
+  res.json({ message: "Password reset successful" });
+});
+
 
 
 module.exports = router;

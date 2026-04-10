@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
+import { LuUser, LuMail, LuPhone, LuLock, LuEye, LuEyeOff, LuLayoutGrid } from "react-icons/lu";
 
 export default function Register() {
   const nav = useNavigate();
+const [showPassword, setShowPassword] = useState(false);
 
   const [form, setForm] = useState({
     name: "",
@@ -71,57 +73,102 @@ export default function Register() {
   }
 
   return (
-    <div className="min-h-screen flex justify-center items-center bg-gray-100 px-4">
-      <div className="bg-white shadow-xl p-6 sm:p-8 rounded-xl w-full max-w-md">
-        <h1 className="text-2xl sm:text-3xl font-bold mb-6 text-center">
-          Register
-        </h1>
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_var(--tw-gradient-stops))] from-blue-50 via-white to-gray-100 flex flex-col items-center justify-center px-4 py-12">
+      <div className="mb-10 flex items-center gap-3">
+        <div className="bg-blue-600 p-2.5 rounded-2xl shadow-lg shadow-blue-200">
+          <LuLayoutGrid className="text-white" size={28} />
+        </div>
+        <span className="text-2xl font-black text-gray-900 tracking-tight">
+          Workflow<span className="text-blue-600">Hub</span>
+        </span>
+      </div>
 
-        <input
-          className="border px-4 py-3 w-full mb-3 rounded-lg"
-          name="name"
-          placeholder="Full Name"
-          value={form.name}
-          onChange={handleChange}
-        />
+      <div className="bg-white shadow-2xl shadow-blue-100/50 rounded-3xl p-8 sm:p-10 max-w-md w-full border border-gray-100 leading-relaxed text-gray-900">
+        <div className="text-center mb-8">
+          <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">
+            Create Account
+          </h1>
+          <p className="text-gray-500 mt-2">Join us to start tracking your tasks</p>
+        </div>
 
-        <input
-          className="border px-4 py-3 w-full mb-3 rounded-lg"
-          name="email"
-          placeholder="Email"
-          value={form.email}
-          onChange={handleChange}
-        />
+        <div className="space-y-4">
+          <div className="relative">
+            <LuUser className="absolute left-3 top-3.5 text-gray-400" size={20} />
+            <input
+              className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+              name="name"
+              placeholder="Full Name"
+              value={form.name}
+              onChange={handleChange}
+            />
+          </div>
 
-        <input
-          className="border px-4 py-3 w-full mb-3 rounded-lg"
-          name="phone"
-          placeholder="Phone (10 digits)"
-          maxLength={10}
-          value={form.phone}
-          onChange={handleChange}
-        />
+          <div className="relative">
+            <LuMail className="absolute left-3 top-3.5 text-gray-400" size={20} />
+            <input
+              className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+              name="email"
+              placeholder="Email Address"
+              value={form.email}
+              onChange={handleChange}
+            />
+          </div>
 
-        <input
-          className="border px-4 py-3 w-full mb-4 rounded-lg"
-          name="password"
-          placeholder="Password"
-          type="password"
-          value={form.password}
-          onChange={handleChange}
-        />
+          <div className="relative">
+            <LuPhone className="absolute left-3 top-3.5 text-gray-400" size={20} />
+            <input
+              className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+              name="phone"
+              placeholder="Phone (10 digits)"
+              maxLength={10}
+              value={form.phone}
+              onChange={handleChange}
+            />
+          </div>
+
+          <div className="relative">
+            <LuLock className="absolute left-3 top-3.5 text-gray-400" size={20} />
+            <input
+              className="w-full pl-10 pr-12 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+              name="password"
+              placeholder="Password"
+              type={showPassword ? "text" : "password"}
+              value={form.password}
+              onChange={handleChange}
+            />
+            <button
+              type="button"
+              className="absolute right-3 top-3 text-gray-400 hover:text-gray-600 transition-colors"
+              onClick={() => setShowPassword(!showPassword)}
+            >
+              {showPassword ? <LuEyeOff size={22} /> : <LuEye size={22} />}
+            </button>
+          </div>
+        </div>
 
         <button
           onClick={handleRegister}
           disabled={registering}
-          className={`w-full py-3 rounded-lg font-semibold text-white transition ${
+          className={`w-full mt-8 py-3.5 rounded-xl font-bold text-white shadow-lg transition-all active:scale-[0.98] ${
             registering
               ? "bg-gray-400 cursor-not-allowed"
-              : "bg-blue-600 hover:bg-blue-700"
+              : "bg-blue-600 hover:bg-blue-700 hover:shadow-blue-200"
           }`}
         >
-          {registering ? "Registering..." : "Register"}
+          {registering ? "Creating Account..." : "Register"}
         </button>
+
+        <div className="mt-8 pt-6 border-t border-gray-100 text-center">
+          <p className="text-sm text-gray-600">
+            Already have an account?{" "}
+            <button
+              className="text-blue-600 hover:text-blue-700 font-bold transition-colors"
+              onClick={() => nav("/")}
+            >
+              Sign In
+            </button>
+          </p>
+        </div>
       </div>
     </div>
   );

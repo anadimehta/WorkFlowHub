@@ -1,7 +1,8 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import OTP from "./pages/OTP";
@@ -15,6 +16,8 @@ import CreateTask from "./pages/CreateTask"; // Owner create task page
 import ProtectedRoute from "./components/ProtectedRoute";
 import TasksOwner from "./pages/TasksOwner";
 import ApproveTasks from "./pages/ApproveTasks";
+import Profile from "./pages/Profile";
+import TaskHistory from "./pages/TaskHistory";
 
 export default function App() {
   return (
@@ -39,6 +42,14 @@ export default function App() {
           element={
             <ProtectedRoute role="WORKER">
               <Tasks />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/my-tasks/history"
+          element={
+            <ProtectedRoute role="WORKER">
+              <TaskHistory />
             </ProtectedRoute>
           }
         />
@@ -71,15 +82,7 @@ export default function App() {
           }
         />
 
-        {/* Owner: View All Tasks */}
-        <Route
-          path="/tasks"
-          element={
-            <ProtectedRoute role="OWNER">
-              <Tasks />   {/* This version shows ALL tasks */}
-            </ProtectedRoute>
-          }
-        />
+
 
         {/* Owner: Create Task */}
         <Route
@@ -98,6 +101,17 @@ export default function App() {
     </ProtectedRoute>
   }
 />
+<Route
+  path="/profile"
+  element={
+    <ProtectedRoute>
+      <Profile />
+    </ProtectedRoute>
+  }
+/>
+<Route path="/forgot-password" element={<ForgotPassword />} />
+<Route path="/reset-password" element={<ResetPassword />} />
+
 
       </Routes>
     </BrowserRouter>

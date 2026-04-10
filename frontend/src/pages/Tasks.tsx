@@ -1,7 +1,19 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
+import { 
+  LuSearch, 
+  LuMessageSquare, 
+  LuClock, 
+  LuCheck, 
+  LuArrowRight, 
+  LuX,
+  LuLayoutGrid,
+  LuHistory,
+  LuSend
+} from "react-icons/lu";
+import { useNavigate } from "react-router-dom";
 
-type StatusFilter = "ALL" | "PENDING" | "IN_PROGRESS" | "COMPLETED";
+type StatusFilter = "ALL" | "PENDING" | "IN_PROGRESS";
 
 interface Remark {
   id: number;
@@ -18,338 +30,363 @@ interface Task {
   title: string;
   description: string;
   status: "PENDING" | "IN_PROGRESS" | "COMPLETED";
-
   customerName: string;
   customerMobile: string;
   articleReceived: string;
-
   remarks: Remark[];
 }
 
 export default function Tasks() {
+  const nav = useNavigate();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [newRemark, setNewRemark] = useState("");
-
   const [filter, setFilter] = useState<StatusFilter>("ALL");
   const [search, setSearch] = useState("");
-
   const [loading, setLoading] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const [showConfirmComplete, setShowConfirmComplete] = useState(false);
 
   const userId = localStorage.getItem("userId");
   const token = localStorage.getItem("token");
 
-  /* ================= LOAD TASKS ================= */
   async function load() {
     setLoading(true);
     try {
-      const res = await fetch(
-        `http://localhost:4000/tasks/my/${userId}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        }
-      );
-
-      const data = await res.json();
-
-      const sorted = [...data].sort((a, b) => {
-        if (a.status === "COMPLETED" && b.status !== "COMPLETED") return 1;
-        if (a.status !== "COMPLETED" && b.status === "COMPLETED") return -1;
-        return 0;
+      const res = await fetch(`http://localhost:4000/tasks/my/${userId}`, {
+        headers: { Authorization: `Bearer ${token}` }
       });
-
-      setTasks(sorted);
-      return sorted;
+      const data = await res.json();
+      // Only show NON-COMPLETED tasks
+      const active = data.filter((t: any) => t.status !== "COMPLETED");
+      setTasks(active);
+      return active;
     } catch {
-      toast.error("Failed to load tasks");
+      toast.error("Failed to load active pipeline");
       return [];
     } finally {
       setLoading(false);
     }
   }
 
+  useEffect(() => { load(); }, [userId]);
+
   function openTask(task: Task) {
     setSelectedTask(task);
     setNewRemark("");
+    setShowConfirmComplete(false);
   }
 
-  /* ================= ADD REMARK ================= */
-  async function addRemark() {
-    if (!selectedTask || !newRemark.trim() || updating) {
-      toast.warning("Remark cannot be empty");
-      return;
-    }
-
-    setUpdating(true);
-
-    try {
-      await fetch(
-        `http://localhost:4000/tasks/${selectedTask.id}/status`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`
-          },
-          body: JSON.stringify({
-            status: null,
-            remarks: newRemark
-          })
-        }
-      );
-
-      toast.success("Remark added");
-      setNewRemark("");
-
-      const updated = await load();
-      const refreshed = updated.find(
-        (t) => t.id === selectedTask.id
-      );
-      if (refreshed) setSelectedTask(refreshed);
-    } catch {
-      toast.error("Failed to add remark");
-    } finally {
-      setUpdating(false);
-    }
-  }
-
-  /* ================= UPDATE STATUS ================= */
-  async function updateStatus(status: Task["status"]) {
-    if (!selectedTask || updating) return;
-
-    if (status === "COMPLETED") {
-      const ok = window.confirm(
-        "Mark this task as COMPLETED?"
-      );
-      if (!ok) return;
-    }
-
-    setUpdating(true);
-
-    try {
-      await fetch(
-        `http://localhost:4000/tasks/${selectedTask.id}/status`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`
-          },
-          body: JSON.stringify({
-            status,
-            remarks: ""
-          })
-        }
-      );
-
-      toast.success("Status updated");
-
-      const updated = await load();
-      const refreshed = updated.find(
-        (t) => t.id === selectedTask.id
-      );
-      if (refreshed) setSelectedTask(refreshed);
-    } catch {
-      toast.error("Failed to update status");
-    } finally {
-      setUpdating(false);
-    }
-  }
-
-  useEffect(() => {
-    load();
-  }, []);
-
-  /* ================= FILTER + SEARCH ================= */
-  const filteredTasks = tasks.filter((t) => {
-    const matchesFilter =
-      filter === "ALL" ? true : t.status === filter;
-
-    const q = search.toLowerCase();
-
-    const matchesSearch =
-      t.id.toString().includes(q) ||
-      t.title.toLowerCase().includes(q) ||
-      t.description.toLowerCase().includes(q) ||
-      t.customerName.toLowerCase().includes(q) ||
-      t.customerMobile.includes(q) ||
-      t.articleReceived.toLowerCase().includes(q);
-
-    return matchesFilter && matchesSearch;
+  const filteredTasks = tasks.filter(t => {
+    const matchesSearch = t.title.toLowerCase().includes(search.toLowerCase()) || 
+                         t.customerName.toLowerCase().includes(search.toLowerCase());
+    const matchesFilter = filter === "ALL" || t.status === filter;
+    return matchesSearch && matchesFilter;
   });
 
-  const statusColor = (status: Task["status"]) => {
-    switch (status) {
-      case "PENDING":
-        return "bg-yellow-100 text-yellow-800";
-      case "IN_PROGRESS":
-        return "bg-blue-100 text-blue-800";
-      case "COMPLETED":
-        return "bg-green-100 text-green-800";
+  async function updateStatus(taskId: number, nextStatus: string) {
+    setUpdating(true);
+    try {
+      await fetch(`http://localhost:4000/tasks/${taskId}/status`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ status: nextStatus, remarks: `Status updated to ${nextStatus.replace('_', ' ')}` })
+      });
+      toast.success(`Moved to ${nextStatus.replace('_', ' ')}`);
+      load();
+      if (nextStatus === "COMPLETED") setSelectedTask(null);
+    } catch {
+      toast.error("Status update failed");
+    } finally {
+      setUpdating(false);
     }
-  };
+  }
+
+  async function addRemark() {
+    if (!selectedTask || !newRemark.trim() || updating) return;
+    setUpdating(true);
+    try {
+      await fetch(`http://localhost:4000/tasks/${selectedTask.id}/status`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ status: null, remarks: newRemark })
+      });
+      toast.success("Remark logged");
+      setNewRemark("");
+      load();
+      const updated = await fetch(`http://localhost:4000/tasks/${selectedTask.id}/details`, {
+         headers: { Authorization: `Bearer ${token}` }
+      }).then(r => r.json());
+      setSelectedTask(updated);
+    } catch {
+      toast.error("Comment dispatch failed");
+    } finally {
+      setUpdating(false);
+    }
+  }
 
   return (
-    <div className="p-4 sm:p-6">
-      {/* HEADER */}
-      <div className="flex flex-col sm:flex-row gap-3 sm:justify-between mb-6">
-        <h1 className="text-2xl sm:text-4xl font-bold">
-          My Tasks
-        </h1>
+    <div className="max-w-7xl mx-auto py-10 px-4">
+      {/* Header Section */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">
+        <div className="flex items-center gap-4">
+          <div className="bg-slate-900 text-white p-3 rounded-2xl shadow-xl shadow-slate-200">
+            <LuLayoutGrid size={24} />
+          </div>
+          <div>
+            <h1 className="text-4xl font-black text-slate-900 tracking-tight">Active Tasks</h1>
+            <p className="text-slate-400 font-bold text-xs uppercase tracking-widest mt-1">Worker Terminal — Assigned Jobs</p>
+          </div>
+        </div>
+        
+        <button 
+          onClick={() => nav("/my-tasks/history")}
+          className="flex items-center gap-2 px-6 py-3 bg-white border border-slate-100 rounded-2xl text-slate-600 hover:text-blue-600 font-black text-[10px] uppercase tracking-widest shadow-sm hover:shadow-lg transition-all"
+        >
+          <LuHistory size={16} /> View History
+        </button>
+      </div>
 
-        <div className="flex gap-3 flex-col sm:flex-row">
-          <input
+      {/* Filters Bar */}
+      <div className="bg-white p-4 rounded-[2rem] border border-slate-100 shadow-sm mb-10 flex flex-col md:flex-row gap-4 items-center">
+        <div className="relative flex-1 group w-full">
+          <LuSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-blue-500 transition-colors" size={18} />
+          <input 
+            type="text" 
+            placeholder="Search customer or job title..." 
+            className="w-full pl-12 pr-6 py-3 bg-slate-50/50 border-none rounded-xl focus:ring-2 focus:ring-blue-100 transition-all font-bold text-sm"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search tasks..."
-            className="border px-4 py-2 rounded-lg"
+            onChange={e => setSearch(e.target.value)}
           />
-
-          <select
-            value={filter}
-            onChange={(e) =>
-              setFilter(e.target.value as StatusFilter)
-            }
-            className="border px-4 py-2 rounded-lg"
-          >
-            <option value="ALL">All</option>
-            <option value="PENDING">Pending</option>
-            <option value="IN_PROGRESS">In Progress</option>
-            <option value="COMPLETED">Completed</option>
-          </select>
+        </div>
+        
+        <div className="flex items-center gap-2 p-1.5 bg-slate-50 rounded-2xl w-full md:w-auto overflow-x-auto">
+          {(["ALL", "PENDING", "IN_PROGRESS"] as StatusFilter[]).map((f) => (
+            <button
+              key={f}
+              onClick={() => setFilter(f)}
+              className={`px-6 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap
+                ${filter === f ? "bg-white text-blue-600 shadow-sm border border-blue-50" : "text-slate-400 hover:text-slate-600"}`}
+            >
+              {f}
+            </button>
+          ))}
         </div>
       </div>
 
-      {loading && <p className="text-gray-500">Loading...</p>}
+      {/* Grid Content */}
+      {loading && tasks.length === 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-pulse">
+          {[1,2,3].map(i => <div key={i} className="h-64 bg-slate-100 rounded-[2.5rem]" />)}
+        </div>
+      ) : filteredTasks.length === 0 ? (
+        <div className="bg-white rounded-[3rem] p-20 border border-slate-100 text-center">
+          <div className="bg-slate-50 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6">
+            <LuCheck className="text-slate-200" size={40} />
+          </div>
+          <h2 className="text-2xl font-black text-slate-900 mb-2">Pipeline Clear</h2>
+          <p className="text-slate-400 font-medium max-w-sm mx-auto">No active tasks found matching your filters. Take a break!</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          {filteredTasks.map((task) => (
+            <div 
+              key={task.id}
+              onClick={() => openTask(task)}
+              className="group bg-white rounded-[2.5rem] p-8 border border-slate-50 shadow-[0_20px_40px_-20px_rgba(0,0,0,0.05)] hover:shadow-[0_40px_80px_-24px_rgba(0,0,0,0.12)] hover:-translate-y-2 transition-all duration-500 cursor-pointer"
+            >
+              <div className="flex items-center justify-between mb-6">
+                <span className={`text-[9px] font-black uppercase tracking-[0.2em] px-3 py-1 rounded-lg border ${
+                  task.status === 'PENDING' ? 'bg-amber-50 text-amber-600 border-amber-100' : 'bg-blue-50 text-blue-600 border-blue-100'
+                }`}>
+                  {task.status.replace('_', ' ')}
+                </span>
+                <span className="text-[10px] font-black text-slate-200 uppercase tracking-widest">ID #{task.id}</span>
+              </div>
 
-      {!loading && filteredTasks.length === 0 && (
-        <p className="text-gray-500">No tasks found.</p>
+              <h3 className="text-xl font-black text-slate-900 group-hover:text-blue-600 transition-colors mb-2 leading-tight">
+                {task.title}
+              </h3>
+              <p className="text-slate-400 font-medium text-sm line-clamp-2 mb-8 leading-relaxed">
+                {task.description}
+              </p>
+
+              <div className="grid grid-cols-2 gap-4 mb-8">
+                <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                  <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Customer</p>
+                  <p className="text-xs font-black text-slate-700 truncate">{task.customerName}</p>
+                </div>
+                <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                  <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Asset</p>
+                  <p className="text-xs font-black text-slate-700 truncate">{task.articleReceived}</p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between text-blue-600 font-black text-[10px] uppercase tracking-widest group-hover:gap-2 transition-all">
+                <span>Engage Task</span>
+                <LuArrowRight size={16} />
+              </div>
+            </div>
+          ))}
+        </div>
       )}
 
-      {/* TASK LIST */}
-      <div className="space-y-4">
-        {filteredTasks.map((t) => (
-          <div
-            key={t.id}
-            onClick={() => openTask(t)}
-            className="bg-white p-5 rounded-xl shadow cursor-pointer hover:shadow-lg"
-          >
-            <p className="text-xs text-gray-400">
-              Task ID: #{t.id}
-            </p>
-
-            <div className="flex justify-between items-center">
-              <h2 className="font-semibold">{t.title}</h2>
-              <span
-                className={`px-3 py-1 rounded-full text-sm ${statusColor(
-                  t.status
-                )}`}
-              >
-                {t.status}
-              </span>
-            </div>
-
-            <p className="text-gray-600">{t.description}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* DETAILS MODAL */}
+      {/* Unified Task Modal */}
       {selectedTask && (
-        <div className="fixed inset-0 bg-black bg-opacity-40 flex justify-center items-center px-3">
-          <div className="bg-white w-full max-w-xl rounded-xl p-6 relative max-h-[90vh] overflow-y-auto">
-            <button
-              className="absolute top-3 right-3 text-gray-500"
-              onClick={() => setSelectedTask(null)}
-            >
-              ✕
-            </button>
-
-            <p className="text-xs text-gray-400 mb-1">
-              Task ID: #{selectedTask.id}
-            </p>
-
-            <h2 className="text-2xl font-bold mb-2">
-              {selectedTask.title}
-            </h2>
-
-            <p className="text-gray-600 mb-3">
-              {selectedTask.description}
-            </p>
-
-            <div className="text-sm mb-4">
-              <p><b>Customer:</b> {selectedTask.customerName}</p>
-              <p><b>Mobile:</b> {selectedTask.customerMobile}</p>
-              <p><b>Article:</b> {selectedTask.articleReceived}</p>
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4 sm:px-6">
+          <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300" onClick={() => setSelectedTask(null)} />
+          
+          <div className="relative bg-white w-full max-w-4xl max-h-[90vh] rounded-[3rem] shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-300">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between p-8 border-b border-slate-100">
+              <div className="flex items-center gap-4">
+                <div className={`p-3 rounded-2xl ${selectedTask.status === 'PENDING' ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600'}`}>
+                  <LuClock size={24} />
+                </div>
+                <div>
+                  <h2 className="text-2xl font-black text-slate-900 tracking-tight">{selectedTask.title}</h2>
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-0.5">Asset Service Authorization</p>
+                </div>
+              </div>
+              <button onClick={() => setSelectedTask(null)} className="p-2 hover:bg-slate-100 rounded-xl text-slate-400 transition-colors">
+                <LuX size={24} />
+              </button>
             </div>
 
-            <hr className="my-4" />
+            <div className="flex-1 overflow-y-auto">
+              <div className="grid grid-cols-1 lg:grid-cols-2">
+                {/* Left: Info */}
+                <div className="p-10 border-b lg:border-b-0 lg:border-r border-slate-100 space-y-10">
+                  <section>
+                    <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest mb-4">Job Summary</h3>
+                    <p className="text-slate-600 text-lg font-medium leading-relaxed">{selectedTask.description}</p>
+                  </section>
 
-            <h3 className="font-bold mb-2">Remarks</h3>
-
-            {selectedTask.remarks.length === 0 ? (
-              <p className="text-gray-500">No remarks yet.</p>
-            ) : (
-              <ul className="space-y-2 mb-3">
-                {selectedTask.remarks.map((r) => (
-                  <li
-                    key={r.id}
-                    className="border p-2 rounded text-sm"
-                  >
-                    <div className="flex justify-between">
-                      <span className="font-semibold">
-                        {r.user
-                          ? `${r.user.name} (${r.user.role})`
-                          : "System"}
-                      </span>
-                      <span className="text-xs text-gray-400">
-                        {new Date(r.date).toLocaleString()}
-                      </span>
+                  <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                      <h4 className="text-[10px] font-black text-slate-300 uppercase tracking-widest mb-2">Customer</h4>
+                      <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                        <p className="font-black text-slate-700">{selectedTask.customerName}</p>
+                        <p className="text-xs font-bold text-slate-400 mt-1">{selectedTask.customerMobile}</p>
+                      </div>
                     </div>
-                    <p className="mt-1">{r.text}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
+                    <div>
+                      <h4 className="text-[10px] font-black text-slate-300 uppercase tracking-widest mb-2">Received Asset</h4>
+                      <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                        <p className="font-black text-slate-700">{selectedTask.articleReceived}</p>
+                        <p className="text-xs font-bold text-slate-400 mt-1">Logged in DB</p>
+                      </div>
+                    </div>
+                  </section>
 
-            <textarea
-              rows={3}
-              value={newRemark}
-              onChange={(e) => setNewRemark(e.target.value)}
-              className="w-full border rounded-lg p-3"
-              placeholder="Write remark..."
-            />
+                  {/* Actions Section */}
+                  <section>
+                    <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest mb-6 px-1">Pipeline Control</h3>
+                    <div className="flex flex-col sm:flex-row gap-4">
+                      {selectedTask.status === "PENDING" && (
+                        <button 
+                          onClick={() => updateStatus(selectedTask.id, "IN_PROGRESS")}
+                          disabled={updating}
+                          className="flex-1 bg-slate-900 hover:bg-indigo-600 text-white py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest transition-all shadow-xl shadow-indigo-100"
+                        >
+                          {updating ? "Processing..." : "Start Service"}
+                        </button>
+                      )}
+                      {selectedTask.status === "IN_PROGRESS" && (
+                        <button 
+                          onClick={() => setShowConfirmComplete(true)}
+                          disabled={updating}
+                          className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest transition-all shadow-xl shadow-emerald-100"
+                        >
+                          Mark as Fixed
+                        </button>
+                      )}
+                    </div>
+                  </section>
+                </div>
 
-            <button
-              onClick={addRemark}
-              disabled={updating}
-              className="mt-2 px-4 py-2 bg-indigo-600 text-white rounded-lg"
-            >
-              {updating ? "Submitting..." : "Submit Remark"}
-            </button>
+                {/* Right: Remarks Area */}
+                <div className="bg-slate-50/50 p-10 flex flex-col h-full relative">
+                  {showConfirmComplete && (
+                    <div className="absolute inset-0 z-20 bg-white/95 backdrop-blur-md p-10 flex flex-col items-center justify-center text-center animate-in fade-in duration-300">
+                      <div className="bg-emerald-50 text-emerald-600 p-6 rounded-full mb-6">
+                        <LuCheck size={48} />
+                      </div>
+                      <h3 className="text-2xl font-black text-slate-900 mb-2">Archive Job?</h3>
+                      <p className="text-slate-400 font-medium text-sm mb-8 max-w-[200px]">This will move the task to history archives. Action cannot be undone.</p>
+                      
+                      <div className="flex flex-col w-full gap-3">
+                        <button 
+                          onClick={() => {
+                            updateStatus(selectedTask.id, "COMPLETED");
+                            setShowConfirmComplete(false);
+                          }}
+                          className="w-full bg-emerald-600 text-white py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-emerald-700 transition-all shadow-lg"
+                        >
+                          Yes, Mark Fixed
+                        </button>
+                        <button 
+                          onClick={() => setShowConfirmComplete(false)}
+                          className="w-full bg-slate-100 text-slate-500 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-slate-200 transition-all"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
-            <div className="flex gap-3 mt-4">
-              <button
-                onClick={() => updateStatus("PENDING")}
-                className="bg-yellow-500 text-white px-4 py-2 rounded"
-              >
-                Pending
-              </button>
-              <button
-                onClick={() => updateStatus("IN_PROGRESS")}
-                className="bg-blue-600 text-white px-4 py-2 rounded"
-              >
-                In Progress
-              </button>
-              <button
-                onClick={() => updateStatus("COMPLETED")}
-                className="bg-green-600 text-white px-4 py-2 rounded"
-              >
-                Completed
-              </button>
+                  <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest mb-6 flex items-center gap-2">
+                    <LuMessageSquare size={16} /> Technical Logs
+                  </h3>
+                  
+                  <div className="flex-1 space-y-6 mb-8 max-h-[300px] overflow-y-auto pr-4 scrollbar-hide">
+                    {selectedTask.remarks.length === 0 ? (
+                      <div className="text-center py-10">
+                        <p className="text-slate-300 text-sm font-bold">No logs yet.</p>
+                      </div>
+                    ) : (
+                      selectedTask.remarks.map((r, i) => (
+                        <div key={i} className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm relative overflow-hidden group">
+                          <div className="absolute left-0 top-0 bottom-0 w-1 bg-indigo-500 rounded-full" />
+                          <div className="flex justify-between items-start mb-2">
+                            <span className="text-[10px] font-black text-slate-900 group-hover:text-blue-600 transition-colors">
+                              {r.user?.name || "System"}
+                            </span>
+                            <span className="text-[9px] font-bold text-slate-300 uppercase tracking-widest">
+                              {new Date(r.date).toLocaleDateString()}
+                            </span>
+                          </div>
+                          <p className="text-slate-500 text-sm leading-relaxed font-medium">{r.text}</p>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  {/* Add Remark Input */}
+                  <div className="relative mt-auto">
+                    <textarea 
+                      placeholder="Add technical remark..." 
+                      className="w-full bg-white border border-slate-100 p-5 rounded-[1.5rem] focus:ring-2 focus:ring-indigo-100 ring-offset-0 transition-all font-medium text-sm pr-16"
+                      rows={2}
+                      value={newRemark}
+                      onChange={e => setNewRemark(e.target.value)}
+                    />
+                    <button 
+                      onClick={addRemark}
+                      disabled={updating || !newRemark.trim()}
+                      className="absolute right-3 bottom-3 p-3 bg-slate-900 text-white rounded-xl hover:bg-blue-600 transition-all disabled:bg-slate-100 disabled:text-slate-300 shadow-lg"
+                    >
+                      <LuSend size={18} />
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
