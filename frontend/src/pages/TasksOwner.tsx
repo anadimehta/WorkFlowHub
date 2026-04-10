@@ -1,5 +1,18 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
+import { 
+  LuSearch, 
+  LuFilter, 
+  LuCalendar, 
+  LuMessageSquare, 
+  LuClock, 
+  LuCheck, 
+  LuArrowRight, 
+  LuX,
+  LuClipboardList,
+  LuUser,
+  LuFileText
+} from "react-icons/lu";
 
 type StatusFilter = "ALL" | "PENDING" | "IN_PROGRESS" | "COMPLETED";
 
@@ -19,16 +32,13 @@ interface Task {
   description: string;
   status: "PENDING" | "IN_PROGRESS" | "COMPLETED";
   approved: boolean;
-
   customerName: string;
   customerMobile: string;
   articleReceived: string;
-
   assignee?: {
     name: string;
     email: string;
   };
-
   remarks?: Remark[];
 }
 
@@ -36,101 +46,72 @@ export default function TasksOwner() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [filter, setFilter] = useState<StatusFilter>("ALL");
   const [search, setSearch] = useState("");
-
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [remarks, setRemarks] = useState<Remark[]>([]);
   const [newRemark, setNewRemark] = useState("");
-
   const [loading, setLoading] = useState(false);
   const [updating, setUpdating] = useState(false);
-
   const token = localStorage.getItem("token");
 
-  /* ================= LOAD TASKS ================= */
   async function load() {
     setLoading(true);
     try {
       const res = await fetch("http://localhost:4000/tasks/all", {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
+        headers: { Authorization: `Bearer ${token}` }
       });
       const data = await res.json();
       setTasks(data);
     } catch {
-      toast.error("Failed to load tasks");
+      toast.error("Failed to load project database");
     } finally {
       setLoading(false);
     }
   }
 
-  /* ================= OPEN TASK ================= */
   async function openTask(task: Task) {
     try {
-      const res = await fetch(
-        `http://localhost:4000/tasks/${task.id}/details`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        }
-      );
+      const res = await fetch(`http://localhost:4000/tasks/${task.id}/details`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
       const data = await res.json();
-
       setSelectedTask(data);
       setRemarks(data.remarks || []);
       setNewRemark("");
     } catch {
-      toast.error("Failed to load task details");
+      toast.error("Failed to fetch task audit trail");
     }
   }
 
-  /* ================= ADD REMARK ================= */
   async function addRemark() {
     if (!selectedTask || !newRemark.trim() || updating) {
-      toast.warning("Remark cannot be empty");
+      toast.warning("Empty logs are not permitted");
       return;
     }
-
     setUpdating(true);
-
     try {
-      await fetch(
-        `http://localhost:4000/tasks/${selectedTask.id}/status`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`
-          },
-          body: JSON.stringify({
-            status: null,
-            remarks: newRemark
-          })
-        }
-      );
-
-      toast.success("Remark added");
-      openTask(selectedTask); // refresh modal
+      await fetch(`http://localhost:4000/tasks/${selectedTask.id}/status`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ status: null, remarks: newRemark })
+      });
+      toast.success("Log Entry Synchronized");
+      openTask(selectedTask); 
     } catch {
-      toast.error("Failed to add remark");
+      toast.error("Internal communication error");
     } finally {
       setUpdating(false);
     }
   }
 
-  useEffect(() => {
-    load();
-  }, []);
+  useEffect(() => { load(); }, []);
 
-  /* ================= FILTER + SEARCH ================= */
   const filteredTasks = tasks.filter((t) => {
-    const matchesFilter =
-      filter === "ALL" ? true : t.status === filter;
-
+    const matchesFilter = filter === "ALL" ? true : t.status === filter;
     const q = search.toLowerCase();
-
-    const matchesSearch =
+    return matchesFilter && (
       t.id.toString().includes(q) ||
       t.title.toLowerCase().includes(q) ||
       t.description.toLowerCase().includes(q) ||
@@ -138,171 +119,221 @@ export default function TasksOwner() {
       t.customerMobile.includes(q) ||
       t.articleReceived.toLowerCase().includes(q) ||
       (t.assignee?.name.toLowerCase().includes(q) ?? false) ||
-      (t.assignee?.email.toLowerCase().includes(q) ?? false);
-
-    return matchesFilter && matchesSearch;
+      (t.assignee?.email.toLowerCase().includes(q) ?? false)
+    );
   });
 
-  const statusBadge = (status: Task["status"]) => {
+  const statusStyle = (status: Task["status"]) => {
     switch (status) {
-      case "PENDING":
-        return "bg-yellow-100 text-yellow-800";
-      case "IN_PROGRESS":
-        return "bg-blue-100 text-blue-800";
-      case "COMPLETED":
-        return "bg-green-100 text-green-800";
+      case "PENDING": return "bg-amber-50 text-amber-600 border-amber-100";
+      case "IN_PROGRESS": return "bg-blue-50 text-blue-600 border-blue-100";
+      case "COMPLETED": return "bg-emerald-50 text-emerald-600 border-emerald-100";
     }
   };
 
   return (
-    <div className="p-4 sm:p-6">
-      {/* HEADER */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
-        <h1 className="text-2xl sm:text-4xl font-bold">
-          All Tasks
-        </h1>
+    <div className="max-w-7xl mx-auto py-10 px-4 sm:px-6">
+      {/* Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8 mb-12">
+        <div>
+          <div className="flex items-center gap-3 mb-3">
+             <div className="bg-indigo-600 text-white p-2 rounded-xl">
+               <LuClipboardList size={22} />
+             </div>
+             <span className="text-[11px] font-black tracking-[0.25em] text-slate-400 uppercase">Enterprise Archive</span>
+          </div>
+          <h1 className="text-4xl font-black text-slate-900 tracking-tight">Workforce <span className="text-indigo-600">Overview</span></h1>
+          <p className="text-slate-500 font-medium text-lg leading-relaxed max-w-2xl mt-1.5 line-clamp-1">
+             Complete real-time ledger of all active project assignments and historical archives.
+          </p>
+        </div>
 
-        <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search tasks..."
-            className="border px-4 py-2 rounded-lg w-full sm:w-64"
-          />
+        <div className="flex flex-col sm:flex-row gap-4 w-full lg:w-auto">
+          <div className="relative group flex-grow lg:w-72">
+            <LuSearch className="absolute left-4 top-3.5 text-slate-400 group-focus-within:text-indigo-500 transition-colors" size={18} />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search IDs, titles, names..."
+              className="w-full pl-12 pr-6 py-3.5 bg-white border border-slate-100 rounded-2xl focus:outline-none focus:ring-4 focus:ring-indigo-50 focus:border-indigo-500 shadow-sm transition-all text-sm font-bold placeholder:text-slate-300"
+            />
+          </div>
 
-          <select
-            value={filter}
-            onChange={(e) =>
-              setFilter(e.target.value as StatusFilter)
-            }
-            className="border px-4 py-2 rounded-lg"
-          >
-            <option value="ALL">All</option>
-            <option value="PENDING">Pending</option>
-            <option value="IN_PROGRESS">In Progress</option>
-            <option value="COMPLETED">Completed</option>
-          </select>
+          <div className="relative group lg:w-44">
+            <LuFilter className="absolute left-4 top-3.5 text-slate-400 group-focus-within:text-indigo-500 transition-colors" size={18} />
+            <select
+              value={filter}
+              onChange={(e) => setFilter(e.target.value as StatusFilter)}
+              className="w-full pl-12 pr-10 py-3.5 bg-white border border-slate-100 rounded-2xl focus:outline-none focus:ring-4 focus:ring-indigo-50 appearance-none shadow-sm transition-all text-sm font-black text-slate-700 cursor-pointer"
+            >
+              <option value="ALL">All Status</option>
+              <option value="PENDING">Pending</option>
+              <option value="IN_PROGRESS">In Progress</option>
+              <option value="COMPLETED">Completed</option>
+            </select>
+          </div>
         </div>
       </div>
 
-      {loading && <p className="text-gray-500">Loading tasks...</p>}
-
-      {!loading && filteredTasks.length === 0 && (
-        <p className="text-gray-500">No matching tasks found.</p>
+      {loading && (
+        <div className="py-20 text-center animate-pulse">
+           <div className="w-12 h-12 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto mb-6" />
+           <p className="text-slate-400 font-black text-xs uppercase tracking-widest leading-loose">Synchronizing Pipeline Matrix...</p>
+        </div>
       )}
 
-      {/* TASK LIST */}
-      <div className="space-y-4">
+      {/* Kanban/List View */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
         {filteredTasks.map((t) => (
           <div
             key={t.id}
             onClick={() => openTask(t)}
-            className="bg-white p-5 rounded-xl shadow cursor-pointer hover:shadow-lg"
+            className="group relative bg-white p-8 rounded-[3rem] border border-slate-100 shadow-sm hover:shadow-2xl hover:shadow-indigo-500/5 hover:-translate-y-2 transition-all duration-500 cursor-pointer flex flex-col h-full overflow-hidden"
           >
-            <p className="text-xs text-gray-400">
-              Task ID: #{t.id}
-            </p>
+             <div className="flex justify-between items-start mb-6">
+                <span className="text-[10px] font-black text-slate-300 tracking-widest font-mono p-1 border-b border-slate-50 uppercase">Task Node #{t.id}</span>
+                <span className={`px-4 py-1.5 rounded-full text-[10px] font-black border uppercase tracking-widest ${statusStyle(t.status)}`}> {t.status.replace("_", " ")} </span>
+             </div>
 
-            <div className="flex justify-between items-center">
-              <h2 className="text-lg font-semibold">{t.title}</h2>
-              <span
-                className={`px-3 py-1 rounded-full text-sm font-semibold ${statusBadge(
-                  t.status
-                )}`}
-              >
-                {t.status}
-              </span>
-            </div>
+             <h2 className="text-2xl font-black text-slate-900 group-hover:text-indigo-600 transition-colors mb-4 tracking-tight leading-none h-14 line-clamp-2">
+               {t.title}
+             </h2>
+             
+             <p className="text-slate-500 text-[15px] font-medium leading-relaxed line-clamp-3 mb-8 min-h-[4.5rem]">
+               {t.description}
+             </p>
 
-            <p className="text-gray-600">{t.description}</p>
+             <div className="mt-auto pt-8 border-t border-slate-50 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                   <div className="w-9 h-9 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-500 border border-indigo-100 group-hover:bg-indigo-600 group-hover:text-white transition-all duration-500">
+                      <LuUser size={18} />
+                   </div>
+                   <div>
+                      <p className="text-[10px] font-black text-slate-300 uppercase leading-none mb-1">Assignee</p>
+                      <p className="text-sm font-black text-slate-900">{t.assignee?.name || "Unassigned"}</p>
+                   </div>
+                </div>
+                <div className="flex items-center gap-2 group-hover:gap-4 transition-all text-indigo-600 font-black text-[11px] uppercase tracking-widest">
+                   Audit Hub <LuArrowRight size={16} />
+                </div>
+             </div>
+
+             {/* Background Decoration */}
+             <div className="absolute -bottom-10 -right-10 opacity-[0.03] group-hover:opacity-[0.06] group-hover:-rotate-12 transition-all duration-700">
+                <LuClipboardList size={180} />
+             </div>
           </div>
         ))}
       </div>
 
-      {/* DETAILS MODAL */}
+      {/* Details Side-over (Simplified Professional Version) */}
       {selectedTask && (
-        <div className="fixed inset-0 bg-black bg-opacity-40 flex justify-center items-center px-3">
-          <div className="bg-white w-full max-w-xl rounded-xl p-6 relative max-h-[90vh] overflow-y-auto">
-            <button
-              className="absolute top-3 right-3 text-gray-500"
-              onClick={() => setSelectedTask(null)}
-            >
-              ✕
-            </button>
-
-            <p className="text-xs text-gray-400 mb-1">
-              Task ID: #{selectedTask.id}
-            </p>
-
-            <h2 className="text-2xl font-bold mb-2">
-              {selectedTask.title}
-            </h2>
-
-            <p className="text-gray-600 mb-3">
-              {selectedTask.description}
-            </p>
-
-            <div className="text-sm text-gray-700 space-y-1 mb-4">
-              <p><b>Customer:</b> {selectedTask.customerName}</p>
-              <p><b>Mobile:</b> {selectedTask.customerMobile}</p>
-              <p><b>Article:</b> {selectedTask.articleReceived}</p>
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md flex justify-center items-center p-4 z-50 overflow-hidden">
+          <div className="bg-white w-full max-w-3xl rounded-[3rem] shadow-2xl flex flex-col max-h-[90vh] relative animate-in fade-in zoom-in duration-300 overflow-hidden">
+            {/* Modal Head */}
+            <div className="bg-slate-50/50 p-10 border-b border-slate-100 flex justify-between items-center rounded-t-[3rem]">
+              <div>
+                 <div className="flex items-center gap-3 mb-2">
+                   <span className="text-[10px] font-black text-slate-400 tracking-widest font-mono uppercase">Reference • #{selectedTask.id}</span>
+                   <span className={`px-3 py-1 rounded-full text-[9px] font-black border uppercase tracking-widest ${statusStyle(selectedTask.status)}`}> {selectedTask.status} </span>
+                 </div>
+                 <h2 className="text-3xl font-black text-slate-900 leading-tight mb-2">{selectedTask.title}</h2>
+                 <p className="text-indigo-500 font-black text-xs uppercase tracking-widest flex items-center gap-2">
+                   <LuUser size={14} /> Assigned to: {selectedTask.assignee?.name || "System"} – {selectedTask.assignee?.email}
+                 </p>
+              </div>
+              <button
+                className="w-12 h-12 bg-white border border-slate-100 rounded-3xl flex items-center justify-center text-slate-400 hover:text-red-500 hover:rotate-90 transition-all duration-300 shadow-sm"
+                onClick={() => setSelectedTask(null)}
+              >
+                <LuX size={26} />
+              </button>
             </div>
 
-            <hr className="my-4" />
+            <div className="flex-1 overflow-y-auto p-10 space-y-10">
+              {/* Contextual Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                 <div className="p-5 rounded-3xl bg-blue-50/40 border border-blue-100 shadow-sm">
+                   <p className="text-[10px] font-black text-blue-400 tracking-widest uppercase mb-2">Customer</p>
+                   <p className="text-[15px] font-black text-slate-900">{selectedTask.customerName}</p>
+                 </div>
+                 <div className="p-5 rounded-3xl bg-indigo-50/40 border border-indigo-100 shadow-sm">
+                   <p className="text-[10px] font-black text-indigo-400 tracking-widest uppercase mb-2">Contact</p>
+                   <p className="text-[15px] font-black text-slate-900">{selectedTask.customerMobile}</p>
+                 </div>
+                 <div className="p-5 rounded-3xl bg-violet-50/40 border border-violet-100 shadow-sm">
+                   <p className="text-[10px] font-black text-violet-400 tracking-widest uppercase mb-2">Item Group</p>
+                   <p className="text-[15px] font-black text-slate-900">{selectedTask.articleReceived}</p>
+                 </div>
+              </div>
 
-            {/* REMARKS */}
-            <h3 className="font-bold mb-2">Remarks</h3>
+              {/* Documentation */}
+              <div className="space-y-4">
+                 <div className="flex items-center gap-2.5 px-2">
+                   <LuFileText className="text-slate-400" size={18} />
+                   <h3 className="text-xs font-black text-slate-900 uppercase tracking-widest">Project Documentation</h3>
+                 </div>
+                 <div className="bg-slate-50/50 p-8 rounded-[2rem] border border-slate-100 shadow-inner">
+                   <p className="text-slate-600 font-medium leading-[1.8] text-[15px]"> {selectedTask.description} </p>
+                 </div>
+              </div>
 
-            {remarks.length === 0 ? (
-              <p className="text-gray-500 mb-3">No remarks yet.</p>
-            ) : (
-              <ul className="space-y-3 max-h-40 overflow-y-auto mb-3">
-                {remarks.map((r) => (
-                  <li
-                    key={r.id}
-                    className="border p-3 rounded-lg text-sm"
-                  >
-                    <p className="font-medium">{r.text}</p>
-
-                    <div className="flex justify-between text-xs mt-1">
-                      <span
-                        className={`font-semibold ${
-                          r.user.role === "OWNER"
-                            ? "text-indigo-600"
-                            : "text-green-600"
-                        }`}
-                      >
-                        {r.user.name} ({r.user.role})
-                      </span>
-                      <span className="text-gray-400">
-                        {new Date(r.date).toLocaleString()}
-                      </span>
+              {/* Logs */}
+              <div className="space-y-6 pt-6 border-t border-slate-100">
+                <div className="flex items-center gap-2.5 px-2 mb-4">
+                   <div className="bg-indigo-100 p-2 rounded-xl">
+                      <LuMessageSquare className="text-indigo-600" size={18} />
+                   </div>
+                   <h3 className="text-xs font-black text-slate-900 uppercase tracking-widest">Full Audit Ledger</h3>
+                </div>
+                
+                <div className="space-y-6">
+                  {remarks.length === 0 ? (
+                    <div className="py-12 bg-slate-50 border-2 border-dashed border-slate-100 rounded-[2rem] text-center">
+                       <p className="text-slate-400 font-bold italic tracking-tight">No historical logs documented for this node.</p>
                     </div>
-                  </li>
-                ))}
-              </ul>
-            )}
+                  ) : (
+                    <div className="space-y-5">
+                      {remarks.map((r) => (
+                        <div key={r.id} className="relative group pl-8 pb-4">
+                           <div className="absolute left-0 top-2 w-2.5 h-2.5 rounded-full bg-indigo-500 border-2 border-white ring-4 ring-indigo-50" />
+                           <div className="flex items-center justify-between mb-2">
+                              <div className="flex items-center gap-3">
+                                 <p className="text-sm font-black text-slate-900 tracking-tight">{r.user.name}</p>
+                                 <span className={`text-[9px] font-black px-2 py-0.5 rounded-md border tracking-tighter ${r.user.role === 'OWNER' ? 'bg-indigo-50 text-indigo-600 border-indigo-100' : 'bg-emerald-50 text-emerald-600 border-emerald-100'}`}>
+                                   {r.user.role}
+                                 </span>
+                              </div>
+                              <span className="text-[10px] font-bold text-slate-300 font-mono tracking-tighter">
+                                {new Date(r.date).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+                              </span>
+                           </div>
+                           <p className="text-[14px] text-slate-600 font-medium bg-slate-50 group-hover:bg-white border border-slate-50 group-hover:border-indigo-100 p-4 rounded-2xl group-hover:shadow-sm transition-all">{r.text}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
-            {/* ADD REMARK */}
-            <textarea
-              rows={3}
-              value={newRemark}
-              onChange={(e) => setNewRemark(e.target.value)}
-              className="w-full border rounded-lg p-3"
-              placeholder="Write remark..."
-            />
-
-            <button
-              onClick={addRemark}
-              disabled={updating}
-              className={`mt-2 px-4 py-2 rounded-lg text-white ${
-                updating
-                  ? "bg-gray-400"
-                  : "bg-indigo-600 hover:bg-indigo-700"
-              }`}
-            >
-              {updating ? "Submitting..." : "Submit Remark"}
-            </button>
+                  {/* Add Remark */}
+                  <div className="pt-6 border-t border-slate-100 group/input">
+                    <textarea
+                      rows={2}
+                      value={newRemark}
+                      onChange={(e) => setNewRemark(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-[1.5rem] p-6 text-[15px] font-medium focus:outline-none focus:ring-4 focus:ring-indigo-50 focus:border-indigo-500 focus:bg-white transition-all resize-none shadow-sm placeholder:text-slate-300"
+                      placeholder="Insert executive note or action directive..."
+                    />
+                    <button
+                      onClick={addRemark}
+                      disabled={updating}
+                      className="mt-4 w-full py-5 bg-slate-900 hover:bg-slate-800 text-white rounded-[1.25rem] font-black text-xs tracking-[0.2em] uppercase shadow-2xl transition-all active:scale-[0.98] disabled:opacity-30"
+                    >
+                      {updating ? "Committing Logs..." : "Authorize Log Entry"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}

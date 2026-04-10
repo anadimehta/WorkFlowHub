@@ -186,4 +186,34 @@ router.post("/:taskId/status", authMiddleware, async (req, res) => {
   }
 });
 
+/* =========================
+   OWNER — GET DASHBOARD STATS
+========================= */
+router.get("/stats", async (req, res) => {
+  try {
+    const totalTasks = await prisma.task.count();
+    const pendingTasks = await prisma.task.count({ where: { status: "PENDING" } });
+    const inProgressTasks = await prisma.task.count({ where: { status: "IN_PROGRESS" } });
+    const completedTasks = await prisma.task.count({ where: { status: "COMPLETED" } });
+    
+    // Count pending workers (verified but not approved)
+    const pendingUsers = await prisma.user.count({ 
+      where: { 
+        verified: true, 
+        approved: false 
+      } 
+    });
+
+    res.json({
+      totalTasks,
+      pendingTasks: pendingTasks + inProgressTasks,
+      completedTasks,
+      employeeOfMonth: "Soon...",
+      pendingUsers
+    });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 module.exports = router;
