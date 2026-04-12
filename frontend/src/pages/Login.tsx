@@ -30,6 +30,7 @@ const [showPassword, setShowPassword] = useState(false);
         localStorage.setItem("role", data.role);
         localStorage.setItem("userId", data.user.id);
         localStorage.setItem("name", data.user.name);
+        localStorage.setItem("user", JSON.stringify(data.user));
 
         toast.success("Logged in successfully 🎉");
 

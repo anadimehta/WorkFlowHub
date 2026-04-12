@@ -19,6 +19,7 @@ model User {
   profilePic String?
   tasks     Task[]
   remarks   Remark[]
+  subtaskRemarks ExternalServiceRemark[]
 }
 
 model OTP {
@@ -41,6 +42,7 @@ model Task {
   customerName    String
   customerMobile  String
   articleReceived String
+  externalServices ExternalService[]
 }
 
 model Remark {
@@ -51,4 +53,26 @@ model Remark {
   taskId    Int
   user      User     @relation(fields: [userId], references: [id])
   userId    Int
+}
+
+model ExternalService {
+  id              Int      @id @default(autoincrement())
+  companyName     String
+  trackingId      String?
+  status          String   @default("SENT") // SENT, RECEIVED, RESOLVED
+  updateNotes     String?
+  task            Task     @relation(fields: [taskId], references: [id])
+  taskId          Int
+  createdAt       DateTime @default(now())
+  remarks         ExternalServiceRemark[]
+}
+
+model ExternalServiceRemark {
+  id                Int             @id @default(autoincrement())
+  text              String
+  date              DateTime        @default(now())
+  externalService   ExternalService @relation(fields: [externalServiceId], references: [id])
+  externalServiceId Int
+  user              User            @relation(fields: [userId], references: [id])
+  userId            Int
 }
