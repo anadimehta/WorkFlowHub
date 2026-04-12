@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Odyssey of the Ellipse | Interactive Explorer</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.0/p5.js"></script>
+</head>
+<body>
+    <div id="ui-layer">
+        <header>
+            <div class="logo">
+                <span class="ellipse-icon"></span>
+                <h1>ELLIPSE<span>ODYSSEY</span></h1>
+            </div>
+            <nav id="scene-nav">
+                <button class="nav-btn active" data-scene="origin">THE ORIGIN</button>
+                <button class="nav-btn" data-scene="reflex">THE REFLEX</button>
+                <button class="nav-btn" data-scene="cosmos">THE COSMOS</button>
+            </nav>
+        </header>
+
+        <main id="content-overlay">
+            <div id="info-panel" class="panel">
+                <h2 id="scene-title">The Magic String</h2>
+                <div class="divider"></div>
+                <p id="scene-desc">An ellipse is defined by two points called foci. The sum of distances from any point on the curve to these foci is always constant.</p>
+                <div class="controls" id="canvas-controls">
+                    <!-- Dynamic controls based on scene -->
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <div class="stat">
+                <span class="label">ECCENTRICITY</span>
+                <span id="stat-eccentricity" class="value">0.65</span>
+            </div>
+            <div class="stat">
+                <span class="label">AREA</span>
+                <span id="stat-area" class="value">√πab</span>
+            </div>
+            <div class="hint"> Drag the foci to reshape the ellipse → </div>
+        </footer>
+    </div>
+
+    <div id="canvas-container"></div>
+    <script src="sketch.js"></script>
+</body>
+</html>
